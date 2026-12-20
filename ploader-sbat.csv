@@ -1,2 +1,3 @@
 sbat,1,SBAT Version,sbat,1,https://github.com/rhboot/shim/blob/main/SBAT.md
 refind,1,Roderick W. Smith,refind,0.14.1,https://www.rodsbooks.com/refind
+arch_rice_bootloader,1,Ibrahim Hussain,Arch Rice Bootloader,0.1.0,https://github.com/ib-hussain/arch-bootloader

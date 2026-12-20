@@ -522,24 +522,22 @@ VOID SetLoaderDefaults(LOADER_ENTRY *Entry, CHAR16 *LoaderPath, REFIT_VOLUME *Vo
             Entry->LoadOptions = GetMainLinuxOptions(LoaderPath, Volume);
         }
         MergeStrings(&OSIconName, L"linux", L',');
-        // pearOS: only relabel as "Install pearOS NiceC0re" if this kernel
-        // actually ships a ploader_linux.conf next to it -- that file only
-        // exists on our own live-ISO kernel, so a dual-booted distro's real
-        // kernel (matched by the same vmlinuz/bzImage/kernel prefix check)
-        // still gets its normal generic label and icon.
+        // Only apply the configured Arch label when this kernel ships a
+        // ploader_linux.conf next to it. Other distributions retain their
+        // detected label and icon.
         if (Volume->DiskKind != DISK_KIND_NET) {
-            CHAR16 *PearOSConfPath = PoolPrint(L"%s\\ploader_linux.conf", PathOnly);
-            if (FileExists(Volume->RootDir, PearOSConfPath)) {
-                CHAR16 *Label = (GlobalConfig.PearOSLabel && GlobalConfig.PearOSLabel[0] != L'\0')
-                    ? GlobalConfig.PearOSLabel : L"Install pearOS NiceC0re";
+            CHAR16 *ArchConfPath = PoolPrint(L"%s\\ploader_linux.conf", PathOnly);
+            if (FileExists(Volume->RootDir, ArchConfPath)) {
+                CHAR16 *Label = (GlobalConfig.ArchLabel && GlobalConfig.ArchLabel[0] != L'\0')
+                    ? GlobalConfig.ArchLabel : L"Arch Linux";
                 MyFreePool(Entry->me.Title);
                 Entry->me.Title = StrDuplicate(Label);
                 MyFreePool(Entry->Title);
                 Entry->Title = StrDuplicate(Label);
                 MyFreePool(OSIconName);
-                OSIconName = StrDuplicate(L"pearos");
+                OSIconName = StrDuplicate(L"arch");
             }
-            MyFreePool(PearOSConfPath);
+            MyFreePool(ArchConfPath);
         }
         Entry->OSType = 'L';
         if (ShortcutLetter == 0)

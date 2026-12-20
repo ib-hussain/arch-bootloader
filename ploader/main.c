@@ -104,7 +104,7 @@ REFIT_CONFIG GlobalConfig = { /* TextOnly = */ FALSE,
                               /* Install = */ FALSE,
                               /* WriteSystemdVars = */ FALSE,
                               /* FollowSymlinks = */ FALSE,
-                              /* SilentMenu = */ TRUE,
+                              /* SilentMenu = */ FALSE,
 #ifdef EFIAARCH64
                               /* GzippedLoaders = */ TRUE,
 #else
@@ -114,7 +114,7 @@ REFIT_CONFIG GlobalConfig = { /* TextOnly = */ FALSE,
                               /* RequestedScreenHeight = */ 0,
                               /* BannerBottomEdge = */ 0,
                               /* RequestedTextMode = */ DONT_CHANGE_TEXT_MODE,
-                              /* Timeout = */ 20,
+                              /* Timeout = */ 5,
                               /* HideUIFlags = */ (HIDEUI_FLAG_HINTS | HIDEUI_FLAG_BADGES),
                               /* MaxTags = */ 0,
                               /* GraphicsFor = */ GRAPHICS_FOR_OSX,
@@ -126,12 +126,12 @@ REFIT_CONFIG GlobalConfig = { /* TextOnly = */ FALSE,
                                                   DEFAULT_SMALL_ICON_SIZE,
                                                   DEFAULT_BIG_ICON_SIZE,
                                                   DEFAULT_MOUSE_SIZE },
-                              /* BannerScale = */ BANNER_NOSCALE,
+                              /* BannerScale = */ BANNER_FILLSCREEN,
                               /* LogLevel = */ 0,
                               /* *DiscoveredRoot = */ NULL,
                               /* *SelfDevicePath = */ NULL,
-                              /* *BannerFileName = */ L"theme\\bg\\background.png",
-                              /* *PearOSLabel = */ NULL,
+                              /* *BannerFileName = */ L"theme\\bg\\background.jpg",
+                              /* *ArchLabel = */ NULL,
                               /* *ScreenBackground = */ NULL,
                               /* *ConfigFilename = */ CONFIG_FILE_NAME,
                               /* *SelectionSmallFileName = */ L"theme\\icons\\selection_small.png",
@@ -163,7 +163,7 @@ CHAR16 *gHiddenTools = NULL;
 EFI_GUID PloaderGuid = REFIND_GUID_VALUE;
 static EFI_GUID AudioIoProtocolGuid = EFI_AUDIO_IO_PROTOCOL_GUID;
 
-#define PEAROS_BOOT_SOUND_FILENAME L"bootsound.wav"
+#define ARCH_RICE_BOOT_SOUND_FILENAME L"bootsound.wav"
 
 // Reads a little-endian UINT32 out of a byte buffer.
 static UINT32 ReadLE32(UINT8 *Data) {
@@ -221,7 +221,7 @@ static VOID PlayPcSpeakerFallbackChime(VOID) {
 } // VOID PlayPcSpeakerFallbackChime()
 #endif
 
-// Plays the pearOS boot sound (bootsound.wav, next to the refind binary) via
+// Plays the Arch Rice boot sound (bootsound.wav, next to the loader binary) via
 // EFI_AUDIO_IO_PROTOCOL (provided by the AudioDxe.efi driver in drivers_x64),
 // if such a protocol is present on this firmware. Falls back to a simple PC
 // speaker chime (no driver/codec required) if that protocol isn't found.
@@ -249,7 +249,7 @@ static VOID PlayBootSound(VOID) {
         return;
     }
 
-    Status = egLoadFile(SelfDir, PEAROS_BOOT_SOUND_FILENAME, &FileData, &FileDataLength);
+    Status = egLoadFile(SelfDir, ARCH_RICE_BOOT_SOUND_FILENAME, &FileData, &FileDataLength);
     if (EFI_ERROR(Status))
         return;
 
@@ -341,24 +341,24 @@ static VOID PlayBootSound(VOID) {
 #define ALT_KEY_POLL_MS 1500
 
 typedef enum {
-    PEAROS_BOOT_NORMAL,             // no key held: silent boot into the first detected OS
-    PEAROS_BOOT_MENU,                // Alt+M: show the boot picker
-    PEAROS_BOOT_INTERNET_RECOVERY,   // Alt+Meta+R: PEAROS_IREC
-    PEAROS_BOOT_FACTORY_RECOVERY,    // Shift+Alt+Meta+R: PEAROS_FREC
-    PEAROS_BOOT_LOCAL_RECOVERY,      // Meta+R: PEAROS_LREC
-    PEAROS_BOOT_HARDWARE_TEST        // Alt+D: PEAROS_HWT
-} PEAROS_BOOT_MODE;
+    ARCH_RICE_BOOT_NORMAL,             // no key held: silent boot into the first detected OS
+    ARCH_RICE_BOOT_MENU,               // Alt+M: show the boot picker
+    ARCH_RICE_BOOT_INTERNET_RECOVERY,  // Alt+Meta+R: ARCH_IREC
+    ARCH_RICE_BOOT_FACTORY_RECOVERY,   // Shift+Alt+Meta+R: ARCH_FREC
+    ARCH_RICE_BOOT_LOCAL_RECOVERY,     // Meta+R: ARCH_LREC
+    ARCH_RICE_BOOT_HARDWARE_TEST       // Alt+D: ARCH_HWT
+} ARCH_RICE_BOOT_MODE;
 
 // Polls the keyboard briefly (via EFI_SIMPLE_TEXT_INPUT_EX_PROTOCOL, which reports
 // modifier-key state) to see which boot-mode key combo (if any) is being held, macOS
 // Recovery-style. If the firmware has no extended text input protocol, always returns
-// PEAROS_BOOT_NORMAL (silent boot), since modifier state can't be read.
+// ARCH_RICE_BOOT_NORMAL (silent boot), since modifier state can't be read.
 //
 // Every combo below is anchored on an actual character key (M/D/R), never a bare
 // modifier: on real firmware, ReadKeyStrokeEx is event-driven, and a modifier held
 // with no other key pressed frequently never generates a keystroke event at all --
 // confirmed in practice (Alt+D reliably detected; Alt held alone was not).
-static PEAROS_BOOT_MODE DetectBootMode(VOID) {
+static ARCH_RICE_BOOT_MODE DetectBootMode(VOID) {
     EFI_STATUS Status;
     EFI_SIMPLE_TEXT_INPUT_EX_PROTOCOL *TextInEx;
     EFI_KEY_DATA KeyData;
@@ -369,7 +369,7 @@ static PEAROS_BOOT_MODE DetectBootMode(VOID) {
 
     Status = LibLocateProtocol(&SimpleTextInputExProtocol, (VOID **) &TextInEx);
     if (EFI_ERROR(Status) || TextInEx == NULL)
-        return PEAROS_BOOT_NORMAL;
+        return ARCH_RICE_BOOT_NORMAL;
 
     while (Elapsed < ALT_KEY_POLL_MS) {
         Status = refit_call2_wrapper(TextInEx->ReadKeyStrokeEx, TextInEx, &KeyData);
@@ -383,21 +383,21 @@ static PEAROS_BOOT_MODE DetectBootMode(VOID) {
                 Ch -= (L'a' - L'A');
 
             if (Shft && Alt && Meta && Ch == L'R')
-                return PEAROS_BOOT_FACTORY_RECOVERY;
+                return ARCH_RICE_BOOT_FACTORY_RECOVERY;
             if (Alt && Meta && Ch == L'R')
-                return PEAROS_BOOT_INTERNET_RECOVERY;
+                return ARCH_RICE_BOOT_INTERNET_RECOVERY;
             if (Meta && !Alt && Ch == L'R')
-                return PEAROS_BOOT_LOCAL_RECOVERY;
+                return ARCH_RICE_BOOT_LOCAL_RECOVERY;
             if (Alt && !Meta && Ch == L'D')
-                return PEAROS_BOOT_HARDWARE_TEST;
+                return ARCH_RICE_BOOT_HARDWARE_TEST;
             if (Alt && !Meta && Ch == L'M')
-                return PEAROS_BOOT_MENU;
+                return ARCH_RICE_BOOT_MENU;
         }
         refit_call1_wrapper(BS->Stall, 20000); // 20ms
         Elapsed += 20;
     }
-    return PEAROS_BOOT_NORMAL;
-} // PEAROS_BOOT_MODE DetectBootMode()
+    return ARCH_RICE_BOOT_NORMAL;
+} // ARCH_RICE_BOOT_MODE DetectBootMode()
 
 // Returns the first TAG_LOADER entry in the main menu (i.e. the first bootable OS
 // found), or NULL if none was found. Used for the silent/seamless default boot path.
@@ -796,7 +796,7 @@ efi_main (EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable)
         StartLogging(FALSE);
         LogBasicInfo();
     }
-    egLoadFont(L"theme\\font.png"); // pearOS: theme is hardcoded (pear-bootloader theme)
+    egLoadFont(L"theme\\font.png"); // Arch Rice theme is bundled with the EFI loader.
     LOG(3, LOG_LINE_NORMAL, L"GlobalConfig.DontScanFiles is '%s'", GlobalConfig.DontScanFiles);
     MokProtocol = SecureBootSetup();
     if (LoadDrivers())
@@ -823,27 +823,27 @@ efi_main (EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable)
     ScanForBootloaders(FALSE);
     ScanForTools();
 
-    // pearOS: seamless boot -- with no boot-mode key held, skip the menu entirely and
+    // Optional seamless mode: with no boot-mode key held, skip the menu entirely and
     // boot straight into the first detected OS, with no rEFInd screen shown at all.
     // Hold Alt+M during boot to see the picker instead (macOS-style boot option keys),
     // or one of the recovery/hardware-test combos to jump straight to that partition.
     // Set "silent_menu false" in ploader.conf to disable this and always show the menu.
     if (GlobalConfig.SilentMenu) {
-        PEAROS_BOOT_MODE BootMode = DetectBootMode();
+        ARCH_RICE_BOOT_MODE BootMode = DetectBootMode();
         LOADER_ENTRY *SpecialEntry = NULL;
 
         switch (BootMode) {
-            case PEAROS_BOOT_INTERNET_RECOVERY:
-                SpecialEntry = FindLoaderByVolumeLabel(L"PEAROS_IREC");
+            case ARCH_RICE_BOOT_INTERNET_RECOVERY:
+                SpecialEntry = FindLoaderByVolumeLabel(L"ARCH_IREC");
                 break;
-            case PEAROS_BOOT_FACTORY_RECOVERY:
-                SpecialEntry = FindLoaderByVolumeLabel(L"PEAROS_FREC");
+            case ARCH_RICE_BOOT_FACTORY_RECOVERY:
+                SpecialEntry = FindLoaderByVolumeLabel(L"ARCH_FREC");
                 break;
-            case PEAROS_BOOT_LOCAL_RECOVERY:
-                SpecialEntry = FindLoaderByVolumeLabel(L"PEAROS_LREC");
+            case ARCH_RICE_BOOT_LOCAL_RECOVERY:
+                SpecialEntry = FindLoaderByVolumeLabel(L"ARCH_LREC");
                 break;
-            case PEAROS_BOOT_HARDWARE_TEST:
-                SpecialEntry = FindLoaderByVolumeLabel(L"PEAROS_HWT");
+            case ARCH_RICE_BOOT_HARDWARE_TEST:
+                SpecialEntry = FindLoaderByVolumeLabel(L"ARCH_HWT");
                 break;
             default:
                 break;
@@ -853,7 +853,7 @@ efi_main (EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable)
             LOG(1, LOG_LINE_SEPARATOR, L"Boot-mode key combo detected; booting '%s'", SpecialEntry->Title);
             StartLoader(SpecialEntry, SpecialEntry->Title);
             // only returns on failure; fall through to the normal menu below
-        } else if (BootMode == PEAROS_BOOT_NORMAL) {
+        } else if (BootMode == ARCH_RICE_BOOT_NORMAL) {
             LOADER_ENTRY *SilentEntry = FirstLoaderEntry();
             if (SilentEntry != NULL) {
                 LOG(1, LOG_LINE_SEPARATOR, L"No boot-mode key held; booting first detected OS silently");
@@ -861,7 +861,7 @@ efi_main (EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable)
                 // only returns on failure; fall through to the normal menu below
             }
         }
-        // PEAROS_BOOT_MENU (Alt+M), or any special combo that found no matching
+        // ARCH_RICE_BOOT_MENU (Alt+M), or any special combo that found no matching
         // partition, falls through to the normal interactive menu below.
     }
 

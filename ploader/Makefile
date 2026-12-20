@@ -1,6 +1,6 @@
 #
 # ploader/Makefile
-# Build control file for pearOS's Ploader boot menu (fork of rEFInd)
+# Build control file for the Arch Rice Ploader boot menu (fork of rEFInd)
 #
 # This program is licensed under the terms of the GNU GPL, version 3,
 # or (at your option) any later version.

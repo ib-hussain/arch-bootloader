@@ -550,7 +550,7 @@ VOID ReadConfig(CHAR16 *FileName)
     } // if
 
     if (!FileExists(SelfDir, FileName)) {
-        // pearOS: theme is hardcoded (pear-bootloader theme), so a missing
+        // The Arch Rice theme is bundled, so a missing
         // refind.conf is normal, not a reason to fall back to text-only mode.
         if (!FileExists(SelfDir, L"icons") && !FileExists(SelfDir, GlobalConfig.IconsDir)) {
             GlobalConfig.TextOnly = TRUE;
@@ -574,10 +574,10 @@ VOID ReadConfig(CHAR16 *FileName)
            GlobalConfig.ShutdownAfterTimeout = HandleBoolean(TokenList, TokenCount);
 
         } else if (MyStriCmp(TokenList[0], L"hideui")) {
-            // pearOS: theme is hardcoded (pear-bootloader theme); ignore user overrides.
+            // The Arch Rice theme is bundled; ignore user overrides.
 
         } else if (MyStriCmp(TokenList[0], L"icons_dir")) {
-            // pearOS: theme is hardcoded (pear-bootloader theme); ignore user overrides.
+            // The Arch Rice theme is bundled; ignore user overrides.
 
         } else if (MyStriCmp(TokenList[0], L"scanfor")) {
             for (i = 0; i < NUM_SCAN_OPTIONS; i++) {
@@ -641,19 +641,19 @@ VOID ReadConfig(CHAR16 *FileName)
             HandleStrings(TokenList, TokenCount, &(GlobalConfig.DriverDirs));
 
         } else if (MyStriCmp(TokenList[0], L"showtools")) {
-            // pearOS: theme is hardcoded (pear-bootloader theme); ignore user overrides.
+            // The Arch Rice theme is bundled; ignore user overrides.
 
         } else if (MyStriCmp(TokenList[0], L"support_gzipped_loaders")) {
            GlobalConfig.GzippedLoaders = HandleBoolean(TokenList, TokenCount);
 
         } else if (MyStriCmp(TokenList[0], L"banner")) {
-            // pearOS: theme is hardcoded (pear-bootloader theme); ignore user overrides.
+            // The Arch Rice theme is bundled; ignore user overrides.
 
         } else if (MyStriCmp(TokenList[0], L"label")) {
-            // pearOS: title shown for the auto-detected own-kernel entry
+            // Title shown for the auto-detected Arch kernel entry
             // (the one with a ploader_linux.conf next to it). Populated
             // automatically at install time from /etc/os-release.
-            HandleString(TokenList, TokenCount, &(GlobalConfig.PearOSLabel));
+            HandleString(TokenList, TokenCount, &(GlobalConfig.ArchLabel));
 
         } else if (MyStriCmp(TokenList[0], L"banner_scale") && (TokenCount == 2)) {
             if (MyStriCmp(TokenList[1], L"noscale")) {
@@ -686,10 +686,10 @@ VOID ReadConfig(CHAR16 *FileName)
             }
 
         } else if (MyStriCmp(TokenList[0], L"selection_small")) {
-            // pearOS: theme is hardcoded (pear-bootloader theme); ignore user overrides.
+            // The Arch Rice theme is bundled; ignore user overrides.
 
         } else if (MyStriCmp(TokenList[0], L"selection_big")) {
-            // pearOS: theme is hardcoded (pear-bootloader theme); ignore user overrides.
+            // The Arch Rice theme is bundled; ignore user overrides.
 
         } else if (MyStriCmp(TokenList[0], L"default_selection")) {
             if (TokenCount == 4) {
@@ -737,11 +737,11 @@ VOID ReadConfig(CHAR16 *FileName)
             } // for (graphics_on tokens)
 
         } else if (MyStriCmp(TokenList[0], L"font") && (TokenCount == 2)) {
-            // pearOS: theme is hardcoded (pear-bootloader theme); ignore user overrides.
+            // The Arch Rice theme is bundled; ignore user overrides.
 
         } else if (MyStriCmp(TokenList[0], L"silent_menu")) {
-            // pearOS: TRUE (default) = boot silently unless a boot-mode key combo is
-            // held; FALSE = always show the menu (no silent/seamless boot at all).
+            // TRUE boots silently unless a boot-mode key combo is held; FALSE
+            // always shows the interactive picker (the Arch Rice default).
             GlobalConfig.SilentMenu = HandleBoolean(TokenList, TokenCount);
 
         } else if (MyStriCmp(TokenList[0], L"scan_all_linux_kernels")) {

@@ -350,7 +350,7 @@ typedef struct {
    BOOLEAN          Install;
    BOOLEAN          WriteSystemdVars;
    BOOLEAN          FollowSymlinks;
-   BOOLEAN          SilentMenu; // pearOS: if TRUE (default), boot silently unless a boot-mode key combo is held; if FALSE, always show the menu.
+   BOOLEAN          SilentMenu; // If TRUE, boot silently unless a boot-mode key combo is held; FALSE shows the picker.
    BOOLEAN          GzippedLoaders;
    UINTN            RequestedScreenWidth;
    UINTN            RequestedScreenHeight;
@@ -370,7 +370,7 @@ typedef struct {
    REFIT_VOLUME     *DiscoveredRoot;
    EFI_DEVICE_PATH  *SelfDevicePath;
    CHAR16           *BannerFileName;
-   CHAR16           *PearOSLabel; // pearOS: title for the auto-detected own-kernel entry (see "label" in ploader.conf)
+   CHAR16           *ArchLabel; // title for the auto-detected own-kernel entry (see "label" in ploader.conf)
    EG_IMAGE         *ScreenBackground;
    CHAR16           *ConfigFilename;
    CHAR16           *SelectionSmallFileName;

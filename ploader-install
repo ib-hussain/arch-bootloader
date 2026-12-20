@@ -363,7 +363,7 @@ CheckForFiles() {
            ThisDir="$(dirname "$(readlink -f "$0")")"
            ;;
    esac
-   PloaderDir="/usr/share/pearos-bootloader/"
+   PloaderDir="/usr/share/arch-rice-bootloader/"
 
    if [[ ! -f "$PloaderDir/ploader_$Platform.efi" ]] ; then
       echo "The Ploader binary file is missing! Aborting installation!"
@@ -828,15 +828,15 @@ CreateBootCsvFile() {
    IConv="$(command -v iconv 2> /dev/null)"
    if [[ -x "$IConv" ]] ; then
       if [[ "$Platform" == "x64" && -d "$InstallDir/$TargetDir" ]] ; then
-         echo "$TargetX64,Ploader Boot Manager,,This is the boot entry for Ploader" | \
+         echo "$TargetX64,Arch Rice Bootloader,,Arch Rice graphical UEFI boot manager" | \
               $IConv -t UCS-2 > "$InstallDir/$TargetDir/BOOT.CSV"
       fi
       if [[ "$Platform" == "ia32" && -d "$InstallDir/$TargetDir" ]] ; then
-         echo "$TargetIA32,Ploader Boot Manager,,This is the boot entry for Ploader" | \
+         echo "$TargetIA32,Arch Rice Bootloader,,Arch Rice graphical UEFI boot manager" | \
               $IConv -t UCS-2 > "$InstallDir/$TargetDir/BOOT.CSV"
       fi
       if [[ "$Platform" == "aarch64" && -d "$InstallDir/$TargetDir" ]] ; then
-         echo "$TargetAARCH64,Ploader Boot Manager,,This is the boot entry for Ploader" | \
+         echo "$TargetAARCH64,Arch Rice Bootloader,,Arch Rice graphical UEFI boot manager" | \
               $IConv -t UCS-2 > "$InstallDir/$TargetDir/BOOT.CSV"
       fi
    fi
@@ -961,7 +961,7 @@ CheckForSIP() {
             echo "but it may fail."
             echo
          fi
-         echo "For more on this subject, see https://github.com/pearOS-archlinux/pearos-bootloadersip.html"
+         echo "For project documentation, see https://github.com/ib-hussain/arch-bootloader"
          echo
          echo -n "Do you want to attempt installation (Y/N)? "
          ReadYesNo
@@ -1035,7 +1035,7 @@ CheckSecureBoot() {
       echo "CAUTION: Your computer appears to be booted with Secure Boot, but you haven't"
       echo "specified a valid shim.efi file source. Chances are you should re-run with"
       echo "the --shim option. You can read more about this topic at"
-      echo "https://github.com/pearOS-archlinux/pearos-bootloadersecureboot.html."
+      echo "https://github.com/ib-hussain/arch-bootloader"
       echo ""
       echo -n "Do you want to proceed with installation (Y/N)? "
       ReadYesNo
@@ -1053,7 +1053,7 @@ CheckSecureBoot() {
       echo "should work, it's unnecessarily complex. You may continue, but unless you"
       echo "plan to enable Secure Boot, you should consider stopping and omitting the"
       echo "--shim option. You can read more about this topic at"
-      echo "https://github.com/pearOS-archlinux/pearos-bootloadersecureboot.html."
+      echo "https://github.com/ib-hussain/arch-bootloader"
       echo ""
       echo -n "Do you want to proceed with installation (Y/N)? "
       ReadYesNo
@@ -1070,7 +1070,7 @@ CheckSecureBoot() {
       echo "but your computer does not appear to be running in Secure Boot mode. The"
       echo "keys you generate will be useless unless you enable Secure Boot. You may"
       echo "proceed with this installation, but before you do so, you may want to read"
-      echo "more about it at https://github.com/pearOS-archlinux/pearos-bootloadersecureboot.html."
+      echo "more about it at https://github.com/ib-hussain/arch-bootloader."
       echo ""
       echo -n "Do you want to proceed with installation (Y/N)? "
       ReadYesNo
@@ -1360,14 +1360,14 @@ AddBootEntry() {
              else
                  RealPloaderBinary="$TargetDir/grub$Platform.efi"
              fi
-             "$Efibootmgr" -c -l "$RealPloaderBinary" -L "Ploader Boot Manager (direct)" \
+             "$Efibootmgr" -c -l "$RealPloaderBinary" -L "Arch Rice Bootloader (direct)" \
                            -d "$InstallDisk" -p "$PartNum" &> /dev/null
          fi
          if [[ "$KeepName" == 0 ]] ; then
-             "$Efibootmgr" -c -l "$EfiEntryFilename" -L "Ploader Boot Manager" -d "$InstallDisk" \
+             "$Efibootmgr" -c -l "$EfiEntryFilename" -L "Arch Rice Bootloader" -d "$InstallDisk" \
                            -p "$PartNum" &> /dev/null
          else
-             "$Efibootmgr" -c -l "$EfiEntryFilename" -L "Ploader Boot Manager" -d "$InstallDisk" \
+             "$Efibootmgr" -c -l "$EfiEntryFilename" -L "Arch Rice Bootloader" -d "$InstallDisk" \
                            -p "$PartNum" -u "$TargetShim $TargetX64" &> /dev/null
          fi
       else
@@ -1463,7 +1463,7 @@ InstallSBKey() {
                 fi
             fi
             echo "For more on Ploader and Secure Boot, see:"
-            echo "https://github.com/pearOS-archlinux/pearos-bootloadersecureboot.html"
+            echo "https://github.com/ib-hussain/arch-bootloader"
         else
             echo "The appropriate Secure Boot key is already enrolled."
         fi

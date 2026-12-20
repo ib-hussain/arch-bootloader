@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # Script to create a ploader_linux.conf file for the current Linux
-# installation. Adapted from rEFInd's mkrlconf for pearOS's Ploader fork.
+# installation. Adapted from rEFInd's mkrlconf for Arch Rice Ploader.
 
 # copyright (c) 2012-2015 by Roderick W. Smith
 #

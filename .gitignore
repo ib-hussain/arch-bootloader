@@ -18,4 +18,8 @@
 *.log
 
 # makepkg's local VCS source cache (bare git dir it creates alongside PKGBUILD)
-/pearos-bootloader/
+/arch-bootloader/
+
+# Python helper caches
+__pycache__/
+*.py[cod]

@@ -1,15 +1,11 @@
 #
 # ploader.conf
-# Configuration file for pearOS's Ploader boot menu (fork of rEFInd)
+# Configuration file for the Arch Rice Ploader boot menu (fork of rEFInd)
 #
 
-# pearOS: controls whether the boot menu is shown by default.
-#   true  (default) -- boot silently into the first detected OS unless a
-#                       boot-mode key combo (Alt+M for the menu, or one of
-#                       the recovery/hardware-test combos) is held.
-#   false            -- always show the interactive menu, like stock rEFInd;
-#                       boot-mode key combos are not checked in this mode.
-#silent_menu true
+# Arch Rice shows the graphical picker by default. Set this to true only if
+# you deliberately want silent boot; Alt+M requests the picker in that mode.
+silent_menu false
 
 # Timeout in seconds for the main menu screen. Setting the timeout to 0
 # disables automatic booting (i.e., no timeout). Setting it to -1 causes
@@ -18,7 +14,7 @@
 # shortcut key. If no matching shortcut is found, rEFInd displays its
 # menu with no timeout.
 #
-timeout 20
+timeout 5
 
 # Set the logging level. When set to 0, rEFInd does not log its actions.
 # When set to 1 or above, rEFInd creates a file called refind.log in
@@ -115,17 +111,17 @@ use_nvram false
 # size:
 #  noscale     - Crop if too big, show with border if too small
 #  fillscreen  - Fill the screen
-# Default is noscale
+# Arch Rice scales its bundled 16:9 background to the active GOP resolution.
 #
-#banner_scale fillscreen
+banner_scale fillscreen
 
-# pearOS: title shown for the auto-detected entry for this system's own
+# Title shown for the auto-detected entry for this system's own
 # kernel (the one with a ploader_linux.conf sitting next to it -- a
 # dual-booted distro's kernel is unaffected). Populated automatically at
 # install time from /etc/os-release (PRETTY_NAME + VERSION). Defaults to
-# "Install pearOS NiceC0re" if unset.
+# "Arch Linux" if unset.
 #
-#label "pearOS NiceC0re 26.7"
+label "Arch Linux"
 
 # Icon sizes. All icons are square, so just one value is specified. The
 # big icons are used for OS selectors in the first row and the small
@@ -158,9 +154,9 @@ use_nvram false
 # For best results, the font must be a PNG file with alpha channel
 # transparency. It must contain ASCII characters 32-126 (space through
 # tilde), inclusive, plus a glyph to be displayed in place of characters
-# outside of this range, for a total of 96 glyphs. Only monospaced fonts
-# are supported. Fonts may be of any size, although large fonts can
-# produce display irregularities.
+# outside of this range, for a total of 96 glyphs. This fork detects each
+# glyph's visible width, so proportional bitmap atlases are supported. Fonts
+# may be of any size, although large fonts can produce display irregularities.
 # The default is rEFInd's built-in font, Luxi Mono Regular 12 point.
 #
 #font myfont.png
@@ -511,7 +507,7 @@ use_nvram false
 # (extra_kernel_version_strings "") or comment out the option to disable it.
 # Default is no extra version strings
 #
-#extra_kernel_version_strings linux-lts,linux
+extra_kernel_version_strings linux-hardened,linux-lts,linux-zen,linux
 
 # Write to systemd EFI variables (currently only LoaderDevicePartUUID) when
 # launching Linux via an EFI stub loader, ELILO, or GRUB. This variable,
