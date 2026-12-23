@@ -115,7 +115,7 @@
 // Modified: Map libc-style free() and malloc() to their EFI equivalents....
 #define free MyFreePool
 #define malloc AllocatePool
-#define memset(b, c, v) MyMemSet(b, v, c)
+#define memset(b, c, n) MyMemSet(b, c, n)
 #define memcpy MyMemCpy
 
 
@@ -919,11 +919,12 @@ void njDone(void) {
         njFreeMem(nj_vlctab[i]);
         nj_vlctab[i] = NULL;
     }
-    njInit();
+    njFillMem(&nj, 0, sizeof(nj_context_t));
 }
 
 nj_result_t njDecode(const void* jpeg, const int size) {
     njDone();
+    if (!njInit()) return NJ_OUT_OF_MEM;
     nj.pos = (const unsigned char*) jpeg;
     nj.size = size & 0x7FFFFFFF;
     if (nj.size < 2) return NJ_NO_JPEG;

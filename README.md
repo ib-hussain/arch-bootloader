@@ -75,6 +75,36 @@ The `archRicePack` configuration uses a manual **Arch Linux** entry that launche
 external drives, and optical media, while duplicate Arch kernel/GRUB entries are
 excluded.
 
+### Diagnosing an invisible picker
+
+From Linux, inspect `sudo efibootmgr -v`. If `BootCurrent` is the Ploader
+entry, GRUB appearing on screen does not by itself mean firmware skipped
+Ploader: the Arch entry intentionally chainloads GRUB. The on-disk
+`EFI/ploader/vars/PreviousBoot` file can provide additional evidence when
+`use_nvram false` is configured.
+
+Back up the installed `EFI/ploader/ploader.conf` on the mounted ESP. For a
+diagnostic boot, disable silent mode, set `timeout 20`, set
+`log_level 2` and leave the `resolution` directive absent so that the
+firmware's active graphics mode is retained. After boot, the UTF-16LE
+`EFI/ploader/ploader.log` (or `ploader.log` at the ESP root) records
+the active display resolution, menu path, and launched entry.
+Restore the normal five-second timeout and disable debugging after testing.
+Keep the separate GRUB firmware entry available for recovery.
+
+The maximum-resolution mode selection and fallback logic can be tested on a
+regular Linux host using:
+
+```bash
+python3 tools/test-max-resolution.py
+python3 tools/test-image-renderer.py
+```
+
+The first test checks the C implementation against mocked GOP and UGA
+protocols; the second decodes the actual theme JPEG under AddressSanitizer,
+checks pixel values, repeated cleanup and scaling at common resolutions.
+Neither replaces a real UEFI graphics/boot test.
+
 ## Credits and licences
 
 The boot manager code retains the licences and copyright notices inherited from

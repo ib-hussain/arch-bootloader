@@ -20,10 +20,11 @@ options=('!strip')
 
 # archRicePack exports ARCH_RICE_BOOTLOADER_COMMIT so that installations are
 # reproducible. Standalone builds follow main unless a commit is supplied.
+_source_repo="${ARCH_RICE_BOOTLOADER_SOURCE:-$url.git}"
 if [[ -n "${ARCH_RICE_BOOTLOADER_COMMIT:-}" ]]; then
-    source=("arch-bootloader::git+$url.git#commit=$ARCH_RICE_BOOTLOADER_COMMIT")
+    source=("arch-bootloader::git+$_source_repo#commit=$ARCH_RICE_BOOTLOADER_COMMIT")
 else
-    source=("arch-bootloader::git+$url.git#branch=main")
+    source=("arch-bootloader::git+$_source_repo#branch=main")
 fi
 sha256sums=('SKIP')
 

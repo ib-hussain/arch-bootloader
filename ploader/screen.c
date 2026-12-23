@@ -184,6 +184,9 @@ VOID SetupScreen(VOID)
        egGetScreenSize(&UGAWidth, &UGAHeight);
     } // if user requested a particular screen resolution
 
+    LOG(1, LOG_LINE_NORMAL, L"Active display resolution: %dx%d; graphics available: %s",
+        UGAWidth, UGAHeight, AllowGraphicsMode ? L"yes" : L"no");
+
     if (GlobalConfig.TextOnly) {
         LOG(2, LOG_LINE_NORMAL, L"Setting text-only mode");
         // switch to text mode if requested
@@ -434,60 +437,83 @@ VOID SwitchToGraphicsAndClear(VOID)
 
 VOID BltClearScreen(BOOLEAN ShowBanner)
 {
-    static EG_IMAGE *Banner = NULL;
-    EG_IMAGE *NewBanner = NULL;
-    INTN BannerPosX, BannerPosY;
-    EG_PIXEL Black = { 0x0, 0x0, 0x0, 0 };
+    static EG_IMAGE *Banner = NULL, *ScaledBanner = NULL;
+    EG_IMAGE *DisplayBanner = NULL, *Canvas;
+    UINTN Width, Height, BannerPosX, BannerPosY;
+    INTN PosY;
+    EG_PIXEL Black = { 0, 0, 0, 0 };
+    EG_PIXEL Fill;
 
+    if (!AllowGraphicsMode)
+        return;
+
+    GlobalConfig.BannerBottomEdge = 0;
     if (ShowBanner && !(GlobalConfig.HideUIFlags & HIDEUI_FLAG_BANNER)) {
-        // load banner on first call
         if (Banner == NULL) {
             if (GlobalConfig.BannerFileName)
                 Banner = egLoadImage(SelfDir, GlobalConfig.BannerFileName, FALSE);
-            if (Banner == NULL)
+            if (Banner == NULL) {
+                LOG(1, LOG_LINE_NORMAL, L"Unable to decode theme background; using embedded banner");
                 Banner = egPrepareEmbeddedImage(&egemb_refind_banner, FALSE);
+            }
+            if (Banner != NULL) {
+                LOG(1, LOG_LINE_NORMAL, L"Decoded banner: %dx%d", Banner->Width, Banner->Height);
+            }
         }
-
-        if (Banner) {
-           if (GlobalConfig.BannerScale == BANNER_FILLSCREEN) {
-              if ((Banner->Height != UGAHeight) || (Banner->Width != UGAWidth)) {
-                 NewBanner = egScaleImage(Banner, UGAWidth, UGAHeight);
-              } // if
-           } else if ((Banner->Width > UGAWidth) || (Banner->Height > UGAHeight)) {
-              NewBanner = egCropImage(Banner, 0, 0, (Banner->Width > UGAWidth) ? UGAWidth : Banner->Width,
-                                      (Banner->Height > UGAHeight) ? UGAHeight : Banner->Height);
-           } // if/elseif
-           if (NewBanner) {
-              egFreeImage(Banner);
-              Banner = NewBanner;
-           }
-           MenuBackgroundPixel = Banner->PixelData[0];
-        } // if Banner exists
-
-        // clear and draw banner
-        if (GlobalConfig.ScreensaverTime != -1)
-           egClearScreen(&MenuBackgroundPixel);
-        else
-           egClearScreen(&Black);
 
         if (Banner != NULL) {
-            BannerPosX = (Banner->Width < UGAWidth) ? ((UGAWidth - Banner->Width) / 2) : 0;
-            BannerPosY = (INTN) (ComputeRow0PosY() / 2) - (INTN) Banner->Height;
-            if (BannerPosY < 0)
-               BannerPosY = 0;
-            GlobalConfig.BannerBottomEdge = BannerPosY + Banner->Height;
-            if (GlobalConfig.ScreensaverTime != -1)
-               BltImage(Banner, (UINTN) BannerPosX, (UINTN) BannerPosY);
-        }
+            Width = Banner->Width;
+            Height = Banner->Height;
+            if (GlobalConfig.BannerScale == BANNER_FILLSCREEN) {
+                Width = UGAWidth;
+                Height = UGAHeight;
+            } else {
+                if (Width > UGAWidth) Width = UGAWidth;
+                if (Height > UGAHeight) Height = UGAHeight;
+            }
 
-    } else { // not showing banner
-        // clear to menu background color
-        egClearScreen(&MenuBackgroundPixel);
+            DisplayBanner = Banner;
+            if (Width != Banner->Width || Height != Banner->Height) {
+                if (ScaledBanner == NULL || ScaledBanner->Width != Width ||
+                    ScaledBanner->Height != Height) {
+                    egFreeImage(ScaledBanner);
+                    ScaledBanner = GlobalConfig.BannerScale == BANNER_FILLSCREEN ?
+                        egScaleImage(Banner, Width, Height) :
+                        egCropImage(Banner, 0, 0, Width, Height);
+                }
+                if (ScaledBanner != NULL)
+                    DisplayBanner = ScaledBanner;
+            }
+            MenuBackgroundPixel = Banner->PixelData[0];
+        }
     }
 
-    GraphicsScreenDirty = FALSE;
+    Fill = GlobalConfig.ScreensaverTime == -1 ? Black : MenuBackgroundPixel;
+
+    // Compose the background in software instead of copying the firmware's
+    // framebuffer back into our cache. Some virtual GOPs can fail readback;
+    // that must not introduce uninitialised pixels behind the theme and icons.
     egFreeImage(GlobalConfig.ScreenBackground);
-    GlobalConfig.ScreenBackground = egCopyScreen();
+    GlobalConfig.ScreenBackground = NULL;
+    Canvas = egCreateFilledImage(UGAWidth, UGAHeight, FALSE, &Fill);
+    if (Canvas == NULL) {
+        LOG(1, LOG_LINE_NORMAL, L"Unable to allocate background canvas; using solid colour");
+        egClearScreen(&Fill);
+        GlobalConfig.ScreenBackground = egCopyScreen();
+    } else {
+        if (DisplayBanner != NULL) {
+            BannerPosX = DisplayBanner->Width < UGAWidth ?
+                (UGAWidth - DisplayBanner->Width) / 2 : 0;
+            PosY = (INTN)(ComputeRow0PosY() / 2) - (INTN)DisplayBanner->Height;
+            BannerPosY = PosY > 0 ? (UINTN)PosY : 0;
+            GlobalConfig.BannerBottomEdge = BannerPosY + DisplayBanner->Height;
+            if (GlobalConfig.ScreensaverTime != -1)
+                egComposeImage(Canvas, DisplayBanner, BannerPosX, BannerPosY);
+        }
+        egDrawImage(Canvas, 0, 0);
+        GlobalConfig.ScreenBackground = Canvas;
+    }
+    GraphicsScreenDirty = FALSE;
 } // VOID BltClearScreen()
 
 

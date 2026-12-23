@@ -32,50 +32,42 @@
 #define _NJ_INCLUDE_HEADER_ONLY
 #include "nanojpeg.c"
 
-typedef struct _jpeg_color {
-   UINT8 red;
-   UINT8 green;
-   UINT8 blue;
-} jpeg_color;
-
 // Decode JPEG data into something libeg can use. This function is a wrapper around
 // various NanoJPEG functions.
 EG_IMAGE * egDecodeJPEG(IN UINT8 *FileData, IN UINTN FileDataLength, IN UINTN IconSize, IN BOOLEAN WantAlpha) {
     EG_IMAGE *NewImage = NULL;
     unsigned Width, Height;
-    jpeg_color *JpegData;
+    UINT8 *JpegData;
+    BOOLEAN IsColor;
     UINTN i;
     nj_result_t Result;
 
-    if (njInit()) {
-        Result = njDecode((VOID *) FileData, FileDataLength);
-        if (Result != NJ_OK)
-            return NULL;
+    (void) IconSize;
+    Result = njDecode((VOID *) FileData, FileDataLength);
+    if (Result != NJ_OK)
+        goto cleanup;
 
-        Width = njGetWidth();
-        Height = njGetHeight();
+    Width = njGetWidth();
+    Height = njGetHeight();
 
-        // allocate image structure and buffer
-        NewImage = egCreateImage(Width, Height, WantAlpha);
-        if ((NewImage == NULL) || (NewImage->Width != Width) || (NewImage->Height != Height))
-            return NULL;
+    // allocate image structure and buffer
+    NewImage = egCreateImage(Width, Height, WantAlpha);
+    if (NewImage == NULL)
+        goto cleanup;
 
-        JpegData = (jpeg_color *) njGetImage();
+    JpegData = njGetImage();
+    IsColor = njIsColor();
 
-        // Annoyingly, EFI and NanoJPEG use different ordering of RGB values in
-        // their pixel data representations, so we've got to adjust them....
-        for (i = 0; i < (NewImage->Height * NewImage->Width); i++) {
-            NewImage->PixelData[i].r = JpegData[i].red;
-            NewImage->PixelData[i].g = JpegData[i].green;
-            NewImage->PixelData[i].b = JpegData[i].blue;
-            // Note: AFAIK, NanoJPEG doesn't support alpha/transparency, so if we're
-            // asked to do this, set it to be fully opaque.
-            if (WantAlpha)
-                NewImage->PixelData[i].a = 255;
-        }
-        MyFreePool(JpegData);
-        njDone();
+    // Annoyingly, EFI and NanoJPEG use different ordering of RGB values in
+    // their pixel data representations, so we've got to adjust them....
+    for (i = 0; i < (NewImage->Height * NewImage->Width); i++) {
+        NewImage->PixelData[i].r = IsColor ? JpegData[i * 3] : JpegData[i];
+        NewImage->PixelData[i].g = IsColor ? JpegData[i * 3 + 1] : JpegData[i];
+        NewImage->PixelData[i].b = IsColor ? JpegData[i * 3 + 2] : JpegData[i];
+        NewImage->PixelData[i].a = WantAlpha ? 255 : 0;
     }
-
+cleanup:
+    // njGetImage returns a borrowed buffer; njDone owns and frees it.
+    njDone();
     return NewImage;
 } // EG_IMAGE * egDecodeJPEG()

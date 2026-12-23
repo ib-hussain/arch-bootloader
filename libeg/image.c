@@ -90,6 +90,9 @@ EG_IMAGE * egCreateImage(IN UINTN Width, IN UINTN Height, IN BOOLEAN HasAlpha)
 {
     EG_IMAGE        *NewImage;
 
+    if (Width == 0 || Height == 0 || Width > ((UINTN)-1) / Height / sizeof(EG_PIXEL))
+        return NULL;
+
     NewImage = (EG_IMAGE *) AllocatePool(sizeof(EG_IMAGE));
     if (NewImage == NULL)
         return NULL;
@@ -136,7 +139,8 @@ EG_IMAGE * egCropImage(IN EG_IMAGE *Image, IN UINTN StartX, IN UINTN StartY, IN 
    EG_IMAGE *NewImage = NULL;
    UINTN x, y;
 
-   if (((StartX + Width) > Image->Width) || ((StartY + Height) > Image->Height))
+   if (Image == NULL || StartX > Image->Width || StartY > Image->Height ||
+       Width > Image->Width - StartX || Height > Image->Height - StartY)
       return NULL;
 
    NewImage = egCreateImage(Width, Height, Image->HasAlpha);
@@ -164,66 +168,57 @@ EG_IMAGE * egCropImage(IN EG_IMAGE *Image, IN UINTN StartX, IN UINTN StartY, IN 
 EG_IMAGE * egScaleImage(IN EG_IMAGE *Image, IN UINTN NewWidth, IN UINTN NewHeight) {
    EG_IMAGE *NewImage = NULL;
    EG_PIXEL a, b, c, d;
-   UINTN x, y, Index ;
-   UINTN i, j;
-   UINTN Offset = 0;
-   UINTN x_ratio, y_ratio, x_diff, y_diff;
+   UINTN x, y, x2, y2, i, j, Offset = 0;
+   UINTN x_diff, y_diff, x_inv, y_inv;
+   UINT64 x_pos, y_pos;
 
    LOG(3, LOG_LINE_NORMAL, L"Scaling image to %d x %d", NewWidth, NewHeight);
-   if ((Image == NULL) || (Image->Height == 0) || (Image->Width == 0) || (NewWidth == 0) || (NewHeight == 0)) {
-      LOG(1, LOG_LINE_NORMAL, L"In egScaleImage(), Image is NULL or a size is 0");
+   if (Image == NULL || Image->Height == 0 || Image->Width == 0 ||
+       NewWidth == 0 || NewHeight == 0)
       return NULL;
-   }
 
-   if ((Image->Width == NewWidth) && (Image->Height == NewHeight))
-      return (egCopyImage(Image));
+   if (Image->Width == NewWidth && Image->Height == NewHeight)
+      return egCopyImage(Image);
 
    NewImage = egCreateImage(NewWidth, NewHeight, Image->HasAlpha);
-   if (NewImage == NULL) {
-      LOG(1, LOG_LINE_NORMAL, L"In egScaleImage(), unable to create new image");
+   if (NewImage == NULL)
       return NULL;
-   }
 
-   x_ratio = ((Image->Width - 1) * FP_MULTIPLIER) / NewWidth;
-   y_ratio = ((Image->Height - 1) * FP_MULTIPLIER) / NewHeight;
-
+   // Derive both the source coordinate and fraction from the same fixed-point
+   // value. Separately rounding a ratio and an index made the old unsigned
+   // fractional weights underflow. Map both endpoints and clamp neighbours
+   // so one-pixel source dimensions and the final row/column are safe.
    for (i = 0; i < NewHeight; i++) {
+      y_pos = NewHeight > 1 ?
+          ((UINT64)i * (Image->Height - 1) * FP_MULTIPLIER) / (NewHeight - 1) : 0;
+      y = y_pos / FP_MULTIPLIER;
+      y_diff = y_pos % FP_MULTIPLIER;
+      y_inv = FP_MULTIPLIER - y_diff;
+      y2 = y + (y < Image->Height - 1);
       for (j = 0; j < NewWidth; j++) {
-         x = (j * (Image->Width - 1)) / NewWidth;
-         y = (i * (Image->Height - 1)) / NewHeight;
-         x_diff = (x_ratio * j) - x * FP_MULTIPLIER;
-         y_diff = (y_ratio * i) - y * FP_MULTIPLIER;
-         Index = ((y * Image->Width) + x);
-         a = Image->PixelData[Index];
-         b = Image->PixelData[Index + 1];
-         c = Image->PixelData[Index + Image->Width];
-         d = Image->PixelData[Index + Image->Width + 1];
+         x_pos = NewWidth > 1 ?
+             ((UINT64)j * (Image->Width - 1) * FP_MULTIPLIER) / (NewWidth - 1) : 0;
+         x = x_pos / FP_MULTIPLIER;
+         x_diff = x_pos % FP_MULTIPLIER;
+         x_inv = FP_MULTIPLIER - x_diff;
+         x2 = x + (x < Image->Width - 1);
+         a = Image->PixelData[y * Image->Width + x];
+         b = Image->PixelData[y * Image->Width + x2];
+         c = Image->PixelData[y2 * Image->Width + x];
+         d = Image->PixelData[y2 * Image->Width + x2];
 
-         // blue element
-         NewImage->PixelData[Offset].b = ((a.b) * (FP_MULTIPLIER - x_diff) * (FP_MULTIPLIER - y_diff) +
-                                          (b.b) * (x_diff) * (FP_MULTIPLIER - y_diff) +
-                                          (c.b) * (y_diff) * (FP_MULTIPLIER - x_diff) +
-                                          (d.b) * (x_diff * y_diff)) / (FP_MULTIPLIER * FP_MULTIPLIER);
-
-         // green element
-         NewImage->PixelData[Offset].g = ((a.g) * (FP_MULTIPLIER - x_diff) * (FP_MULTIPLIER - y_diff) +
-                                          (b.g) * (x_diff) * (FP_MULTIPLIER - y_diff) +
-                                          (c.g) * (y_diff) * (FP_MULTIPLIER - x_diff) +
-                                          (d.g) * (x_diff * y_diff)) / (FP_MULTIPLIER * FP_MULTIPLIER);
-
-         // red element
-         NewImage->PixelData[Offset].r = ((a.r) * (FP_MULTIPLIER - x_diff) * (FP_MULTIPLIER - y_diff) +
-                                          (b.r) * (x_diff) * (FP_MULTIPLIER - y_diff) +
-                                          (c.r) * (y_diff) * (FP_MULTIPLIER - x_diff) +
-                                          (d.r) * (x_diff * y_diff)) / (FP_MULTIPLIER * FP_MULTIPLIER);
-
-         // alpha element
-         NewImage->PixelData[Offset++].a = ((a.a) * (FP_MULTIPLIER - x_diff) * (FP_MULTIPLIER - y_diff) +
-                                            (b.a) * (x_diff) * (FP_MULTIPLIER - y_diff) +
-                                            (c.a) * (y_diff) * (FP_MULTIPLIER - x_diff) +
-                                            (d.a) * (x_diff * y_diff)) / (FP_MULTIPLIER * FP_MULTIPLIER);
-      } // for (j...)
-   } // for (i...)
+#define INTERPOLATE(ch) ((UINT8)(((UINT64)a.ch * x_inv * y_inv + \
+             (UINT64)b.ch * x_diff * y_inv + \
+             (UINT64)c.ch * x_inv * y_diff + \
+             (UINT64)d.ch * x_diff * y_diff) / \
+             ((UINT64)FP_MULTIPLIER * FP_MULTIPLIER)))
+         NewImage->PixelData[Offset].b = INTERPOLATE(b);
+         NewImage->PixelData[Offset].g = INTERPOLATE(g);
+         NewImage->PixelData[Offset].r = INTERPOLATE(r);
+         NewImage->PixelData[Offset++].a = Image->HasAlpha ? INTERPOLATE(a) : 0;
+#undef INTERPOLATE
+      }
+   }
    LOG(3, LOG_LINE_NORMAL, L"Scaling of image complete");
    return NewImage;
 } // EG_IMAGE * egScaleImage()

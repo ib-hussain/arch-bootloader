@@ -96,67 +96,63 @@ static UINTN   egScreenHeight = 600;
 // On GOP systems, set the maximum available resolution.
 // On UGA systems, just record the current resolution.
 VOID egSetMaxResolution(VOID) {
-    EFI_GRAPHICS_OUTPUT_MODE_INFORMATION *Info;
-
-    EFI_STATUS   Status   = EFI_UNSUPPORTED;
-    UINTN        Zero     = 0;
-    UINT32       Width    = 0;
-    UINT32       Height   = 0;
+    EFI_GRAPHICS_OUTPUT_MODE_INFORMATION *Info = NULL;
+    EFI_STATUS   Status;
+    UINT64       BestPixels = 0, Pixels;
     UINT32       BestMode = 0;
     UINT32       Mode;
     UINT32       UGAWidth, UGAHeight, UGADepth, UGARefreshRate;
     UINTN        SizeOfInfo;
-    BOOLEAN      Result;
 
     if (GraphicsOutput == NULL) {
-        // Can't do this in UGA or text mode, so get and set basic data and then
-        // quietly ignore....
-        Status = refit_call5_wrapper(UgaDraw->GetMode,
-                                     UgaDraw,
-                                     &UGAWidth,
-                                     &UGAHeight,
-                                     &UGADepth,
-                                     &UGARefreshRate);
-        egScreenWidth = GlobalConfig.RequestedScreenWidth = UGAWidth;
-        egScreenHeight = GlobalConfig.RequestedScreenHeight = UGAHeight;
+        // UGA cannot enumerate modes, and text-only firmware may have neither
+        // protocol. Never dereference a missing UGA protocol or use unset sizes.
+        GlobalConfig.RequestedScreenWidth = 0;
+        GlobalConfig.RequestedScreenHeight = 0;
+        if (UgaDraw != NULL) {
+            Status = refit_call5_wrapper(UgaDraw->GetMode, UgaDraw, &UGAWidth,
+                                         &UGAHeight, &UGADepth, &UGARefreshRate);
+            if (!EFI_ERROR(Status)) {
+                egScreenWidth = GlobalConfig.RequestedScreenWidth = UGAWidth;
+                egScreenHeight = GlobalConfig.RequestedScreenHeight = UGAHeight;
+            }
+        }
         return;
     }
 
+    BestMode = GraphicsOutput->Mode->Mode;
     for (Mode = 0; Mode < GraphicsOutput->Mode->MaxMode; Mode++) {
+        Info = NULL;
+        SizeOfInfo = 0;
         Status = refit_call4_wrapper(GraphicsOutput->QueryMode,
                                      GraphicsOutput,
                                      Mode,
                                      &SizeOfInfo,
                                      &Info);
-        if (!EFI_ERROR(Status)) {
-            if ((Width < Info->HorizontalResolution) && (Height < Info->VerticalResolution)) {
-                Width = Info->HorizontalResolution;
-                Height = Info->VerticalResolution;
-                BestMode = Mode;
+        if (!EFI_ERROR(Status) && Info != NULL) {
+            if (SizeOfInfo >= sizeof(*Info)) {
+                Pixels = (UINT64) Info->HorizontalResolution * Info->VerticalResolution;
+                if (Pixels > BestPixels ||
+                    (Pixels == BestPixels && Mode == GraphicsOutput->Mode->Mode)) {
+                    BestPixels = Pixels;
+                    BestMode = Mode;
+                }
             }
-        } // if()
-    } // for()
+            FreePool(Info);
+        }
+    }
 
-    // Check if requested mode is equal to current mode; if so, record the
-    // fact and move on....
-    if (BestMode == GraphicsOutput->Mode->Mode) {
-        egScreenWidth = GlobalConfig.RequestedScreenWidth = GraphicsOutput->Mode->Info->HorizontalResolution;
-        egScreenHeight = GlobalConfig.RequestedScreenHeight = GraphicsOutput->Mode->Info->VerticalResolution;
-        Status = EFI_SUCCESS;
-    } else { // Need to set the new mode....
-        Result = egSetScreenSize((UINTN*) &BestMode, &Zero);
-        if (Result) {
-            egScreenWidth = GlobalConfig.RequestedScreenWidth = Width;
-            egScreenHeight = GlobalConfig.RequestedScreenHeight = Height;
-        } else {
-            // we can not set BestMode, so use the current mode
-            BestMode = GraphicsOutput->Mode->Mode;
-            Zero = 0;
-            Result = egSetScreenSize((UINTN*) &BestMode, &Zero);
-        } // if/else
-    } // if/else
-
-    return;
+    // GOP uses a UINT32 mode index, not a UINTN width. Passing its address to
+    // egSetScreenSize() as UINTN* corrupts the stack on x86-64. Request the
+    // mode directly and always read back the active resolution, even on error.
+    if (BestMode != GraphicsOutput->Mode->Mode) {
+        Status = refit_call2_wrapper(GraphicsOutput->SetMode, GraphicsOutput, BestMode);
+        if (EFI_ERROR(Status)) {
+            LOG(1, LOG_LINE_NORMAL, L"Maximum GOP mode %d failed; retaining active mode", BestMode);
+        }
+    }
+    egScreenWidth = GlobalConfig.RequestedScreenWidth = GraphicsOutput->Mode->Info->HorizontalResolution;
+    egScreenHeight = GlobalConfig.RequestedScreenHeight = GraphicsOutput->Mode->Info->VerticalResolution;
 } // VOID egSetMaxResolution()
 
 // Make the necessary system calls to identify the current graphics mode.
@@ -597,6 +593,7 @@ EG_IMAGE * egCopyScreen(VOID) {
 // Returns pointer if successful, NULL if not.
 EG_IMAGE * egCopyScreenArea(UINTN XPos, UINTN YPos, UINTN Width, UINTN Height) {
     EG_IMAGE *Image = NULL;
+    EFI_STATUS Status = EFI_UNSUPPORTED;
 
     if (!egHasGraphics)
         return NULL;
@@ -609,14 +606,19 @@ EG_IMAGE * egCopyScreenArea(UINTN XPos, UINTN YPos, UINTN Width, UINTN Height) {
 
     // get full screen image
     if (GraphicsOutput != NULL) {
-        refit_call10_wrapper(GraphicsOutput->Blt, GraphicsOutput,
+        Status = refit_call10_wrapper(GraphicsOutput->Blt, GraphicsOutput,
                              (EFI_GRAPHICS_OUTPUT_BLT_PIXEL *)Image->PixelData,
                              EfiBltVideoToBltBuffer, XPos, YPos, 0, 0,
                              Image->Width, Image->Height, 0);
     } else if (UgaDraw != NULL) {
-        refit_call10_wrapper(UgaDraw->Blt, UgaDraw, (EFI_UGA_PIXEL *)Image->PixelData,
+        Status = refit_call10_wrapper(UgaDraw->Blt, UgaDraw, (EFI_UGA_PIXEL *)Image->PixelData,
                              EfiUgaVideoToBltBuffer, XPos, YPos, 0, 0, Image->Width,
                              Image->Height, 0);
+    }
+    if (EFI_ERROR(Status)) {
+        LOG(1, LOG_LINE_NORMAL, L"Framebuffer readback failed: %r", Status);
+        egFreeImage(Image);
+        return NULL;
     }
     return Image;
 } // EG_IMAGE * egCopyScreenArea()

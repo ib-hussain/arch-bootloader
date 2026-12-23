@@ -698,6 +698,9 @@ VOID LogBasicInfo(VOID) {
 #endif
     LOG(1, LOG_LINE_NORMAL, L"Log level is %d", GlobalConfig.LogLevel);
     LOG(1, LOG_LINE_NORMAL, L"Menu timeout is %d", GlobalConfig.Timeout);
+    LOG(1, LOG_LINE_NORMAL, L"Silent menu: %s; requested text-only mode: %s",
+        GlobalConfig.SilentMenu ? L"enabled" : L"disabled",
+        GlobalConfig.TextOnly ? L"enabled" : L"disabled");
     LOG(1, LOG_LINE_NORMAL, L"Firmware: %s %d.%02d", ST->FirmwareVendor,
         ST->FirmwareRevision >> 16, ST->FirmwareRevision & ((1 << 16) - 1));
     LOG(1, LOG_LINE_NORMAL, L"EFI Revision %d.%02d", EfiMajorVersion,

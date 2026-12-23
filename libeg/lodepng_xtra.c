@@ -71,6 +71,7 @@ void* lodepng_realloc(void *ptr, size_t new_size) {
    if (new_pool && ptr) {
       old_size = report_size(ptr);
       MyCopyMem(new_pool, ptr, (old_size < new_size) ? old_size : new_size);
+      lodepng_free(ptr);
    }
    return new_pool;
 } // lodepng_realloc()
@@ -87,7 +88,8 @@ int MyStrlen(const char *InString) {
 } // int MyStrlen()
 
 VOID *MyMemSet(VOID *s, int c, size_t n) {
-    SetMem(s, c, n);
+    // libc uses (buffer, value, count); EFI uses (buffer, count, value).
+    SetMem(s, n, (UINT8)c);
     return s;
 }
 
@@ -106,7 +108,7 @@ typedef struct _lode_color {
 EG_IMAGE * egDecodePNG(IN UINT8 *FileData, IN UINTN FileDataLength, IN UINTN IconSize, IN BOOLEAN WantAlpha) {
    EG_IMAGE *NewImage = NULL;
    unsigned Error, Width, Height;
-   EG_PIXEL *PixelData;
+   EG_PIXEL *PixelData = NULL;
    lode_color *LodeData;
    UINTN i;
 
@@ -114,16 +116,20 @@ EG_IMAGE * egDecodePNG(IN UINT8 *FileData, IN UINTN FileDataLength, IN UINTN Ico
                                  (size_t) FileDataLength, LCT_RGBA, 8);
 
    if (Error) {
+      lodepng_free(PixelData);
       return NULL;
    }
 
    // allocate image structure and buffer
    NewImage = egCreateImage(Width, Height, WantAlpha);
-   if (NewImage == NULL)
+   if (NewImage == NULL) {
+       lodepng_free(PixelData);
        return NULL;
+   }
    // The following really should never happen; just being paranoid....
    if ((NewImage->Width != Width) || (NewImage->Height != Height)) {
       egFreeImage(NewImage);
+      lodepng_free(PixelData);
       return NULL;
    }
 
@@ -135,8 +141,7 @@ EG_IMAGE * egDecodePNG(IN UINT8 *FileData, IN UINTN FileDataLength, IN UINTN Ico
       NewImage->PixelData[i].r = LodeData[i].red;
       NewImage->PixelData[i].g = LodeData[i].green;
       NewImage->PixelData[i].b = LodeData[i].blue;
-      if (WantAlpha)
-         NewImage->PixelData[i].a = LodeData[i].alpha;
+      NewImage->PixelData[i].a = WantAlpha ? LodeData[i].alpha : 0;
    }
    lodepng_free(PixelData);
 
