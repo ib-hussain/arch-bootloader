@@ -21,15 +21,50 @@
 #include "gnuefi-helper.h"
 #define EFI_DEVICE_PATH_PROTOCOL EFI_DEVICE_PATH
 static VOID *
-PearOSReallocatePool (VOID *OldPool, UINTN OldSize, UINTN NewSize)
+ArchRiceReallocatePool (VOID *OldPool, UINTN OldSize, UINTN NewSize)
 {
-    return ReallocatePool(OldSize, NewSize, OldPool);
+    VOID *NewPool;
+    UINTN CopySize;
+
+    if (NewSize == 0) {
+        if (OldPool != NULL)
+            FreePool(OldPool);
+        return NULL;
+    }
+
+    NewPool = AllocatePool(NewSize);
+    if (NewPool == NULL)
+        return NULL;
+
+    if (OldPool != NULL) {
+        CopySize = (OldSize < NewSize) ? OldSize : NewSize;
+        if (CopySize > 0)
+            CopyMem(NewPool, OldPool, CopySize);
+        FreePool(OldPool);
+    }
+    return NewPool;
 }
-#define EfiReallocatePool PearOSReallocatePool
+#define EfiReallocatePool ArchRiceReallocatePool
+
 #define EfiLibLocateProtocol LibLocateProtocol
 #else
 #include "../include/tiano_includes.h"
 #endif
+
+// AsciiStrLen availability differs between EFI toolchains, gnu-efi releases,
+// and downstream packages. Keep this legacy-only use independent of that API.
+static UINTN
+ArchRiceAsciiStrLen (const CHAR8 *String)
+{
+    UINTN Length = 0;
+
+    if (String == NULL)
+        return 0;
+    while (String[Length] != '\0')
+        Length++;
+    return Length;
+}
+
 #include "legacy.h"
 #include "GenericBdsLib.h"
 #include "../ploader/global.h"
@@ -399,7 +434,7 @@ BdsCreateLegacyBootOption (
   //
   UnicodeStrToAsciiStr (BootDesc, HelpString);
 
-  StringLen = AsciiStrLen (HelpString);
+  StringLen = ArchRiceAsciiStrLen (HelpString);
   NewBbsDevPathNode = AllocateZeroPool (sizeof (BBS_BBS_DEVICE_PATH) + StringLen);
   if (NewBbsDevPathNode == NULL) {
     return EFI_OUT_OF_RESOURCES;

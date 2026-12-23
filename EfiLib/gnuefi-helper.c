@@ -93,7 +93,8 @@ UnicodeStrToAsciiStr (
   return Destination;
 }
 
-// AsciiStrLen is provided by libefi.a in this gnu-efi version.
+// Legacy code uses a local ASCII-length helper because gnu-efi exposes
+// AsciiStrLen inconsistently across releases and downstream packages.
 
 /**
   Determine whether a given device path is valid.

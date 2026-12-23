@@ -70,11 +70,30 @@
 
 #ifdef __MAKEWITH_GNUEFI
 static VOID *
-PearOSReallocatePool (VOID *OldPool, UINTN OldSize, UINTN NewSize)
+ArchRiceReallocatePool (VOID *OldPool, UINTN OldSize, UINTN NewSize)
 {
-    return ReallocatePool(OldSize, NewSize, OldPool);
+    VOID *NewPool;
+    UINTN CopySize;
+
+    if (NewSize == 0) {
+        if (OldPool != NULL)
+            FreePool(OldPool);
+        return NULL;
+    }
+
+    NewPool = AllocatePool(NewSize);
+    if (NewPool == NULL)
+        return NULL;
+
+    if (OldPool != NULL) {
+        CopySize = (OldSize < NewSize) ? OldSize : NewSize;
+        if (CopySize > 0)
+            CopyMem(NewPool, OldPool, CopySize);
+        FreePool(OldPool);
+    }
+    return NewPool;
 }
-#define EfiReallocatePool PearOSReallocatePool
+#define EfiReallocatePool ArchRiceReallocatePool
 #else
 #define LibLocateHandle gBS->LocateHandleBuffer
 #define DevicePathProtocol gEfiDevicePathProtocolGuid
