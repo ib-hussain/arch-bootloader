@@ -50,7 +50,7 @@ static void *MyMemCpy(void *d,const void*s,size_t n) {return memcpy(d,s,n);}
 code += extract(lib / "lodepng_xtra.c", "VOID *MyMemSet(")
 code += '\n#include "nanojpeg.c"\n#undef free\n#undef malloc\n#undef memset\n#undef memcpy\n'
 for signature in ["VOID egFreeImage(", "EG_IMAGE * egCreateImage(", "EG_IMAGE * egCopyImage(",
-                  "EG_IMAGE * egScaleImage("]:
+                  "EG_IMAGE * egCropImage(", "EG_IMAGE * egScaleImage(", "EG_IMAGE * egScaleToCover("]:
     code += "\n" + extract(lib / "image.c", signature)
 code += "\n" + extract(lib / "nanojpeg_xtra.c", "EG_IMAGE * egDecodeJPEG(")
 code += r"""
@@ -94,6 +94,16 @@ int main(int argc, char **argv) {
             }
             egFreeImage(out);
         }
+        EG_IMAGE *cover = egScaleToCover(im,1024,768);
+        assert(cover && cover->Width == 1024 && cover->Height == 768);
+        // 1800x1012 -> centred 1349x1012 source rectangle.
+        assert(!memcmp(cover->PixelData, im->PixelData+225, sizeof(EG_PIXEL)));
+        assert(!memcmp(cover->PixelData+1024*768-1, im->PixelData+1011*1800+1573, sizeof(EG_PIXEL)));
+        egFreeImage(cover);
+        cover = egScaleToCover(im,1800,900);
+        assert(cover && !memcmp(cover->PixelData, im->PixelData+56*1800, sizeof(EG_PIXEL)));
+        egFreeImage(cover);
+        assert(!egScaleToCover(im,0,768) && !egScaleToCover(NULL,1,1));
         egFreeImage(im);
         assert(egDecodeJPEG(bytes,1,0,FALSE)==NULL);
         assert(allocations==0);
@@ -103,7 +113,7 @@ int main(int argc, char **argv) {
     EG_IMAGE *wide=egScaleImage(single,100,100);
     assert(wide && wide->PixelData[9999].r==3 && wide->PixelData[9999].a==255);
     egFreeImage(wide); egFreeImage(single); free(bytes); assert(allocations==0);
-    puts("PASS: actual wallpaper JPEG decode, pixel fidelity, repeated cleanup and 5 scaling sizes");
+    puts("PASS: actual wallpaper JPEG decode, pixel fidelity, repeated cleanup, scaling and centred crops");
 }
 """
 with tempfile.TemporaryDirectory(prefix="ploader-image-test-") as dirname:

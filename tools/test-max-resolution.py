@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Host regression test for egSetMaxResolution with mocked GOP/UGA firmware.
+"""Host regression test for wide and maximum mode selection with mocked GOP/UGA firmware.
 
 Run with python3 tools/test-max-resolution.py; no EFI SDK is required. This
 tests mode selection and fallback, not firmware ABI or actual screen output.
@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 
 source = (Path(__file__).resolve().parents[1] / "libeg/screen.c").read_text()
-start = source.index("VOID egSetMaxResolution(VOID) {")
+start = source.index("static UINT64 WidePriority(")
 end = source.index("} // VOID egSetMaxResolution()", start) + 1
 
 preamble = r"""
@@ -52,9 +52,11 @@ static UGA *UgaDraw;
 static UINTN egScreenWidth, egScreenHeight;
 static struct { UINTN RequestedScreenWidth, RequestedScreenHeight; } GlobalConfig;
 static EFI_GRAPHICS_OUTPUT_MODE_INFORMATION modes[] = {
-    {800, 600}, {1920, 1080}, {2560, 1440}, {3840, 1080}
+    {800, 600}, {1920, 1080}, {2560, 1440}, {3840, 1080},
+    {1280, 720}, {1600, 900}, {1366, 768}, {1024, 768}
 };
 static unsigned set_calls, outstanding;
+static unsigned rejected;
 static int fail_set, fail_query, fail_uga;
 static EFI_STATUS query(GOP *gop, UINT32 i, UINTN *size,
                         EFI_GRAPHICS_OUTPUT_MODE_INFORMATION **info) {
@@ -70,7 +72,7 @@ static EFI_STATUS query(GOP *gop, UINT32 i, UINTN *size,
 static void FreePool(void *ptr) { assert(outstanding); --outstanding; free(ptr); }
 static EFI_STATUS set(GOP *gop, UINT32 i) {
     ++set_calls;
-    if (fail_set) return 1;
+    if (fail_set || (rejected & (1U << i))) return 1;
     gop->Mode->Mode = i;
     gop->Mode->Info = &modes[i];
     return 0;
@@ -118,7 +120,51 @@ int main(void) {
     UgaDraw = NULL;
     egSetMaxResolution(); check(0, 0); // text-only firmware
 
-    puts("PASS: 7 GOP/UGA max-resolution and fallback cases");
+    egSetWideResolution(); // text-only firmware
+    UgaDraw = &uga;
+    egSetWideResolution(); // no GOP
+    assert(set_calls == 2);
+
+    GraphicsOutput = &gop;
+    mode.MaxMode = 8;
+    fail_query = 0;
+    egSetWideResolution();
+    assert(mode.Mode == 1 && set_calls == 3); // 1080p over 1440p
+    egSetWideResolution();
+    assert(set_calls == 3); // already active
+
+    mode.Mode = 7; mode.Info = &modes[7];
+    rejected = 1U << 1;
+    egSetWideResolution();
+    assert(mode.Mode == 5 && set_calls == 5); // 1080p rejected, 900p works
+    mode.Mode = 7; mode.Info = &modes[7];
+    rejected |= 1U << 5;
+    egSetWideResolution();
+    assert(mode.Mode == 4 && set_calls == 8); // next preference is 720p
+    mode.Mode = 7; mode.Info = &modes[7];
+    rejected |= 1U << 4;
+    egSetWideResolution();
+    assert(mode.Mode == 2); // other wide modes in descending size
+    mode.Mode = 7; mode.Info = &modes[7];
+    rejected |= 1U << 2;
+    egSetWideResolution();
+    assert(mode.Mode == 6); // 1366x768
+
+    mode.Mode = 7; mode.Info = &modes[7];
+    fail_set = 1;
+    egSetWideResolution();
+    assert(mode.Mode == 7 && outstanding == 0);
+    fail_set = 0; fail_query = 1; set_calls = 0;
+    egSetWideResolution();
+    assert(mode.Mode == 7 && set_calls == 0);
+    fail_query = 0; mode.MaxMode = 1;
+    mode.Mode = 0; mode.Info = &modes[0];
+    egSetWideResolution();
+    assert(mode.Mode == 0 && set_calls == 0 && outstanding == 0);
+    assert(WidePriority(900,506) && WidePriority(1800,1012));
+    assert(!WidePriority(1024,768) && !WidePriority(1920,1200));
+    assert(!WidePriority(0,0) && !WidePriority(3840,1080));
+    puts("PASS: GOP widescreen preference, rejected modes, maximum and firmware fallback");
 }
 """
 

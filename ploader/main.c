@@ -799,7 +799,6 @@ efi_main (EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable)
         StartLogging(FALSE);
         LogBasicInfo();
     }
-    egLoadFont(L"theme\\font.png"); // Arch Rice theme is bundled with the EFI loader.
     LOG(3, LOG_LINE_NORMAL, L"GlobalConfig.DontScanFiles is '%s'", GlobalConfig.DontScanFiles);
     MokProtocol = SecureBootSetup();
     if (LoadDrivers())
@@ -822,6 +821,7 @@ efi_main (EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable)
 
     // further bootstrap (now with config available)
     SetupScreen();
+    egLoadFont(L"theme\\font.png"); // Arch Rice theme is bundled with the EFI loader.
     SetVolumeIcons();
     ScanForBootloaders(FALSE);
     ScanForTools();

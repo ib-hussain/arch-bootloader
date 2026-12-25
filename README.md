@@ -6,7 +6,7 @@ pearOS Ploader and upstream [rEFInd](https://www.rodsbooks.com/refind/). The EFI
 binary remains named `ploader_x64.efi`, while the firmware entry is shown as
 **Arch Rice Bootloader**.
 
-![Ploader running in a 1024×768 OVMF virtual machine with the managed configuration](docs/uefi-picker.png)
+![Ploader running in a 1920×1080 OVMF virtual machine with the managed configuration](docs/uefi-picker.png)
 
 ## Scope
 
@@ -77,6 +77,26 @@ The `archRicePack` configuration uses a manual **Arch Linux** entry that launche
 external drives, and optical media, while duplicate Arch kernel/GRUB entries are
 excluded.
 
+### Display modes and scaling
+
+The bundled sample and the managed configuration both use `resolution widescreen`.
+Ploader tries firmware graphics modes in this order.
+
+1. 1920×1080
+2. 1600×900
+3. 1280×720
+4. Other approximately 16:9 modes, widest first, including 1366×768.
+
+If no candidate works, Ploader keeps the active firmware mode without waiting
+for input. Omitting the directive keeps that mode from the start. Replace it
+with `resolution 1280 720` to request a specific supported mode.
+
+With `banner_scale fillscreen`, the original 1800×1012 JPEG is centre-cropped
+to the screen aspect ratio before scaling. The [1024×768 example](docs/uefi-picker-4x3.png)
+shows the resulting side crop. Icons, spacing and glyphs scale uniformly with
+screen height relative to the 768-pixel layout, within limits for unusually
+small or large displays.
+
 ### Diagnosing an invisible picker
 
 From Linux, inspect `sudo efibootmgr -v`. If `BootCurrent` is the Ploader
@@ -91,10 +111,10 @@ diagnostic boot, disable silent mode, set `timeout 20`, set
 firmware's active graphics mode is retained. After boot, the UTF-16LE
 `EFI/ploader/ploader.log` (or `ploader.log` at the ESP root) records
 the active display resolution, menu path, and launched entry.
-Restore the normal five-second timeout and disable debugging after testing.
+Restore your original configuration after testing.
 Keep the separate GRUB firmware entry available for recovery.
 
-The maximum-resolution mode selection and fallback logic can be tested on a
+The widescreen and maximum-resolution mode selection logic can be tested on a
 regular Linux host using:
 
 ```bash
@@ -103,8 +123,8 @@ python3 tools/test-image-renderer.py
 ```
 
 The first test checks the C implementation against mocked GOP and UGA
-protocols; the second decodes the actual theme JPEG under AddressSanitizer,
-checks pixel values, repeated cleanup and scaling at common resolutions.
+protocols. The second decodes the actual theme JPEG under AddressSanitizer,
+checks pixel values, and tests cleanup, scaling and centred crops.
 The host tests substitute memory services, so they cannot catch a mismatch
 between GNU-EFI and the firmware calling convention.
 
@@ -121,6 +141,11 @@ The test uses a temporary FAT image and a private copy of the firmware
 variables. It compares the rendered wallpaper with the bundled JPEG,
 checks the automatic timeout, and requires a serial message from a
 test GRUB image. It stops there without booting an OS.
+
+The default test expects automatic selection of 1920×1080. Append
+`--resolution 1024x768 --expect 1024x768` to exercise the 4:3 crop or
+`--config ../archRicePack/configs/bootloader/ploader.conf` to test the managed
+picker. Use `--screenshot picker.png` to save the first matching menu frame.
 
 ## Credits and licences
 

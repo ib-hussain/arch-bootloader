@@ -223,6 +223,32 @@ EG_IMAGE * egScaleImage(IN EG_IMAGE *Image, IN UINTN NewWidth, IN UINTN NewHeigh
    return NewImage;
 } // EG_IMAGE * egScaleImage()
 
+// Crop the source first so ultrawide and portrait displays never require
+// a temporary image larger than the original wallpaper. Round to one pixel.
+EG_IMAGE * egScaleToCover(EG_IMAGE *Image, UINTN Width, UINTN Height) {
+    UINTN W, H;
+    EG_IMAGE *Crop, *Result;
+
+    if (!Image || !Width || !Height)
+        return NULL;
+    W = Image->Width;
+    H = Image->Height;
+    if ((UINT64)W * Height > (UINT64)H * Width)
+        W = ((UINT64)H * Width + Height / 2) / Height;
+    else
+        H = ((UINT64)W * Height + Width / 2) / Width;
+    if (W == Image->Width && H == Image->Height)
+        return egScaleImage(Image, Width, Height);
+    if (!W) W = 1;
+    if (!H) H = 1;
+    Crop = egCropImage(Image, (Image->Width - W) / 2, (Image->Height - H) / 2, W, H);
+    if (!Crop || (W == Width && H == Height))
+        return Crop;
+    Result = egScaleImage(Crop, Width, Height);
+    egFreeImage(Crop);
+    return Result;
+}
+
 VOID egFreeImage(IN EG_IMAGE *Image)
 {
     if (Image != NULL) {

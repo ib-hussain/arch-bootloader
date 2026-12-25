@@ -36,6 +36,7 @@
 
 #include "libegint.h"
 #include "../ploader/global.h"
+#include "../ploader/screen.h"
 
 #include "egemb_font.h"
 #include "egemb_font_large.h"
@@ -153,9 +154,14 @@ VOID egRenderText(IN CHAR16 *Text, IN OUT EG_IMAGE *CompImage, IN UINTN PosX, IN
     EG_PIXEL        *FontPixelData;
     UINTN           BufferLineOffset, FontLineOffset;
     UINTN           TextLength;
-    UINTN           i, c;
+    UINTN           i, c, Remaining;
 
     egPrepareFont();
+
+    if (!BaseFontImage || !CompImage || PosX >= CompImage->Width || PosY >= CompImage->Height ||
+        BaseFontImage->Height > CompImage->Height - PosY)
+        return;
+    Remaining = CompImage->Width - PosX;
 
     // clip the text
     if (Text)
@@ -213,21 +219,51 @@ VOID egRenderText(IN CHAR16 *Text, IN OUT EG_IMAGE *CompImage, IN UINTN PosX, IN
         else
             c -= 32;
         egRawCompose(BufferPtr, FontPixelData + c * FontCellWidth,
-                     FontCellWidth, FontImage->Height,
+                     Remaining < FontCellWidth ? Remaining : FontCellWidth, FontImage->Height,
                      BufferLineOffset, FontLineOffset);
+        Remaining -= GlyphWidth[c];
         BufferPtr += GlyphWidth[c];
     }
 }
 
-// Load a font bitmap from the specified file
-VOID egLoadFont(IN CHAR16 *Filename) {
-   if (BaseFontImage)
-      egFreeImage(BaseFontImage);
+// Scale cells separately so interpolation never mixes adjacent glyphs.
+// Retain the original atlas if any allocation fails.
+static EG_IMAGE *ScaleFont(EG_IMAGE *Atlas) {
+    UINTN Cell = Atlas->Width / FONT_NUM_CHARS;
+    UINTN W = ScaleUI(Cell), H = ScaleUI(Atlas->Height), i;
+    EG_IMAGE *Result, *Glyph, *Scaled;
 
-   BaseFontImage = egLoadImage(SelfDir, Filename, TRUE);
-   if (BaseFontImage == NULL)
-      Print(L"Note: Font image file %s is invalid! Using default font!\n");
+    if (!Cell || (W == Cell && H == Atlas->Height))
+        return Atlas;
+    Result = egCreateImage(W * FONT_NUM_CHARS, H, TRUE);
+    if (!Result)
+        return Atlas;
+    for (i = 0; i < FONT_NUM_CHARS; i++) {
+        Glyph = egCropImage(Atlas, i * Cell, 0, Cell, Atlas->Height);
+        Scaled = egScaleImage(Glyph, W, H);
+        egFreeImage(Glyph);
+        if (!Scaled) {
+            egFreeImage(Result);
+            return Atlas;
+        }
+        egRawCopy(Result->PixelData + i * W, Scaled->PixelData, W, H, Result->Width, W);
+        egFreeImage(Scaled);
+    }
+    egFreeImage(Atlas);
+    return Result;
+}
+
+VOID egLoadFont(IN CHAR16 *Filename) {
+    egFreeImage(BaseFontImage);
+    egFreeImage(LightFontImage);
+    egFreeImage(DarkFontImage);
+    LightFontImage = DarkFontImage = GlyphWidthsSource = NULL;
+    BaseFontImage = egLoadImage(SelfDir, Filename, TRUE);
+    if (BaseFontImage)
+        BaseFontImage = ScaleFont(BaseFontImage);
+    else
+        Print(L"Note: Font image file %s is invalid! Using default font!\n", Filename);
     egPrepareFont();
-} // BOOLEAN egLoadFont()
+} // VOID egLoadFont()
 
 /* EOF */

@@ -110,8 +110,7 @@ use_nvram false
 # Specify how to handle banners that aren't exactly the same as the screen
 # size:
 #  noscale     - Crop if too big, show with border if too small
-#  fillscreen  - Fill the screen
-# Arch Rice scales its bundled 16:9 background to the active GOP resolution.
+#  fillscreen  - Centre-crop to fill the display without stretching.
 #
 banner_scale fillscreen
 
@@ -185,6 +184,7 @@ label "Arch Linux"
 # Set the screen's video resolution. Pass this option one of the following:
 #  * two integer values, corresponding to the X and Y resolutions
 #  * one integer value, corresponding to a GOP (UEFI) video mode
+#  * "widescreen" for automatic 16:9 selection with firmware fallback
 #  * the string "max", which sets the maximum available resolution
 # Note that not all resolutions are supported. On UEFI systems, passing
 # an incorrect value results in a message being shown on the screen to
@@ -193,12 +193,14 @@ label "Arch Linux"
 # types of systems, setting an incorrect resolution results in the default
 # resolution being used. A resolution of 1024x768 usually works, but higher
 # values often don't.
-# Default is "0 0" (use the system default resolution, usually 800x600).
+# Use "0 0" or omit the directive to retain the active firmware resolution.
 #
 #resolution 1024 768
 #resolution 1440 900
 #resolution 3
 #resolution max
+# Prefer 1080p, 900p, 720p, then other widescreen modes. Omit for firmware default.
+resolution widescreen
 
 # Enable touch screen support. If active, this feature enables use of
 # touch screen controls (as on tablets). Note, however, that not all

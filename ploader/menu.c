@@ -90,11 +90,11 @@ static CHAR16 ArrowDown[2] = { ARROW_DOWN, 0 };
 static UINTN TileSizes[2] = { 144, 64 };
 
 // Text and icon spacing constants....
-#define TEXT_YMARGIN (2)
+#define TEXT_YMARGIN ScaleUI(2)
 #define TITLEICON_SPACING (16)
 
-#define TILE_XSPACING (8)
-#define TILE_YSPACING (16)
+#define TILE_XSPACING ScaleUI(8)
+#define TILE_YSPACING ScaleUI(16)
 
 static EG_IMAGE *SelectionImages[2] = { NULL, NULL };
 static EG_PIXEL SelectionBackgroundPixel = { 0xff, 0xff, 0xff, 0 };

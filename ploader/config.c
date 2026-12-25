@@ -705,7 +705,10 @@ VOID ReadConfig(CHAR16 *FileName)
             HandleInt(TokenList, TokenCount, &(GlobalConfig.RequestedTextMode));
 
         } else if (MyStriCmp(TokenList[0], L"resolution") && ((TokenCount == 2) || (TokenCount == 3))) {
-            if (MyStriCmp(TokenList[1], L"max")) {
+            if (MyStriCmp(TokenList[1], L"widescreen")) {
+                GlobalConfig.RequestedScreenWidth = WIDE_RES_CODE;
+                GlobalConfig.RequestedScreenHeight = WIDE_RES_CODE;
+            } else if (MyStriCmp(TokenList[1], L"max")) {
                 GlobalConfig.RequestedScreenWidth = MAX_RES_CODE;
                 GlobalConfig.RequestedScreenHeight = MAX_RES_CODE;
             } else {

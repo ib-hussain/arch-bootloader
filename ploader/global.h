@@ -235,6 +235,7 @@
 
 // Configuration file variables
 #define KERNEL_VERSION L"%v"
+#define WIDE_RES_CODE 2147483646
 #define MAX_RES_CODE 2147483647 /* 2^31 - 1 */
 
 //

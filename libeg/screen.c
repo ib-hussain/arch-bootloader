@@ -93,6 +93,61 @@ static UINTN   egScreenHeight = 600;
 // Screen handling
 //
 
+// Prefer common, moderate GOP modes before other widescreen resolutions.
+// Allow the small rounding difference in modes such as 1366x768 and 900x506.
+static UINT64 WidePriority(UINT32 Width, UINT32 Height) {
+    UINT64 X = (UINT64)Width * 9, Y = (UINT64)Height * 16;
+    // Reserve priorities above all possible UINT32 widths for the three
+    // preferred modes. Other widescreen modes rank by horizontal resolution.
+    const UINT64 Preferred = (UINT64)1 << 32;
+    if (Width < 800 || Height < 480 || (X > Y ? X - Y : Y - X) * 1000 > Y)
+        return 0;
+    if (Width == 1920 && Height == 1080) return Preferred + 3;
+    if (Width == 1600 && Height == 900) return Preferred + 2;
+    if (Width == 1280 && Height == 720) return Preferred + 1;
+    return Width;
+}
+
+// Do not use the interactive manual-mode error path during unattended boot.
+// Re-enumerate only on SetMode failure, skipping previously rejected sizes.
+VOID egSetWideResolution(VOID) {
+    EFI_GRAPHICS_OUTPUT_MODE_INFORMATION *Info;
+    EFI_STATUS Status;
+    UINT32 Mode, BestMode = 0;
+    UINTN Size;
+    UINT64 Priority, Best, Limit = (UINT64)-1;
+
+    if (!GraphicsOutput || !GraphicsOutput->Mode || !GraphicsOutput->Mode->Info)
+        return;
+
+    for (;;) {
+        Best = 0;
+        for (Mode = 0; Mode < GraphicsOutput->Mode->MaxMode; Mode++) {
+            Info = NULL;
+            Size = 0;
+            Status = refit_call4_wrapper(GraphicsOutput->QueryMode, GraphicsOutput, Mode, &Size, &Info);
+            if (EFI_ERROR(Status) || !Info)
+                continue;
+            if (Size >= sizeof(*Info)) {
+                Priority = WidePriority(Info->HorizontalResolution, Info->VerticalResolution);
+                if (Priority < Limit && (Priority > Best ||
+                    (Priority == Best && Mode == GraphicsOutput->Mode->Mode))) {
+                    BestMode = Mode;
+                    Best = Priority;
+                }
+            }
+            FreePool(Info);
+        }
+        if (!Best || BestMode == GraphicsOutput->Mode->Mode)
+            return;
+        Status = refit_call2_wrapper(GraphicsOutput->SetMode, GraphicsOutput, BestMode);
+        if (!EFI_ERROR(Status))
+            return;
+        LOG(1, LOG_LINE_NORMAL, L"Widescreen GOP mode %d rejected, trying next choice", BestMode);
+        Limit = Best;
+    }
+} // VOID egSetWideResolution()
+
 // On GOP systems, set the maximum available resolution.
 // On UGA systems, just record the current resolution.
 VOID egSetMaxResolution(VOID) {

@@ -103,6 +103,13 @@ static VOID PrepareBlankLine(VOID) {
 // Screen initialization and switching
 //
 
+// The original theme was laid out at 768 pixels high. Use the same
+// factor on both axes, with bounds for tiny displays and high DPI.
+UINTN ScaleUI(UINTN Pixels) {
+    UINTN Height = UGAHeight < 512 ? 512 : (UGAHeight > 2304 ? 2304 : UGAHeight);
+    return (Pixels * Height + 384) / 768;
+}
+
 VOID InitScreen(VOID)
 {
     LOG(1, LOG_LINE_NORMAL, L"Entering InitScreen()");
@@ -177,7 +184,11 @@ VOID SetupScreen(VOID)
        } // if
     }
 
-    if (GlobalConfig.RequestedScreenWidth > 0) {
+    if (GlobalConfig.RequestedScreenWidth == WIDE_RES_CODE) {
+       if (AllowGraphicsMode && !GlobalConfig.TextOnly)
+           egSetWideResolution();
+       egGetScreenSize(&UGAWidth, &UGAHeight);
+    } else if (GlobalConfig.RequestedScreenWidth > 0) {
        LOG(2, LOG_LINE_NORMAL, L"Setting screen size to %dx%d", GlobalConfig.RequestedScreenWidth,
            GlobalConfig.RequestedScreenHeight);
        egSetScreenSize(&(GlobalConfig.RequestedScreenWidth), &(GlobalConfig.RequestedScreenHeight));
@@ -195,14 +206,14 @@ VOID SetupScreen(VOID)
     } else if (AllowGraphicsMode) {
         // clear screen and show banner
         // (now we know we'll stay in graphics mode)
-        if ((UGAWidth >= HIDPI_MIN) && !HaveResized) {
-            LOG(2, LOG_LINE_NORMAL, L"Doubling icon sizes for HiDPI display");
-            GlobalConfig.IconSizes[ICON_SIZE_BADGE] *= 2;
-            GlobalConfig.IconSizes[ICON_SIZE_SMALL] *= 2;
-            GlobalConfig.IconSizes[ICON_SIZE_BIG] *= 2;
-            GlobalConfig.IconSizes[ICON_SIZE_MOUSE] *= 2;
+        if (!HaveResized) {
+            GlobalConfig.IconSizes[ICON_SIZE_BIG] = ScaleUI(DEFAULT_BIG_ICON_SIZE);
+            GlobalConfig.IconSizes[ICON_SIZE_SMALL] = ScaleUI(DEFAULT_SMALL_ICON_SIZE);
+            GlobalConfig.IconSizes[ICON_SIZE_BADGE] = ScaleUI(DEFAULT_BIG_ICON_SIZE / 4);
+            if (GlobalConfig.IconSizes[ICON_SIZE_MOUSE] == DEFAULT_MOUSE_SIZE)
+                GlobalConfig.IconSizes[ICON_SIZE_MOUSE] = ScaleUI(DEFAULT_MOUSE_SIZE);
             HaveResized = TRUE;
-        } // if
+        }
         SwitchToGraphics();
         if (GlobalConfig.ScreensaverTime != -1) {
            BltClearScreen(TRUE);
@@ -478,7 +489,7 @@ VOID BltClearScreen(BOOLEAN ShowBanner)
                     ScaledBanner->Height != Height) {
                     egFreeImage(ScaledBanner);
                     ScaledBanner = GlobalConfig.BannerScale == BANNER_FILLSCREEN ?
-                        egScaleImage(Banner, Width, Height) :
+                        egScaleToCover(Banner, Width, Height) :
                         egCropImage(Banner, 0, 0, Width, Height);
                 }
                 if (ScaledBanner != NULL)
