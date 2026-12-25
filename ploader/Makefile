@@ -45,7 +45,7 @@ include $(SRCDIR)/../Make.common
 
 all: $(TARGET)
 
-$(SHLIB_TARGET): $(OBJS)
+$(SHLIB_TARGET): $(OBJS) ../libeg/libeg.a ../mok/libmok.a ../EfiLib/libEfiLib.a ../gzip/libgzip.a
 	$(LD) $(LOCAL_LDFLAGS) $(GNUEFI_LDFLAGS) $(SUBSYSTEM_LDFLAG) $(OBJS) \
 	      -o $@ $(LOCAL_LIBS) $(GNUEFI_LIBS)
 

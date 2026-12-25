@@ -116,6 +116,22 @@ static REFIT_MENU_ENTRY MenuEntryNo = { L"No", TAG_RETURN, 1, 0, 0, NULL, NULL, 
 // Graphics helper functions
 //
 
+// The bundled large selection tile and arrow are grey on opaque black.
+// Use their intensity as coverage for a white overlay, preserving the
+// wallpaper in the corners and between the arrow strokes.
+static VOID ApplySelectionMask(EG_IMAGE *Image, UINTN Opacity)
+{
+    UINTN i;
+    if (!Image || !Image->HasAlpha)
+        return;
+    for (i = 0; i < Image->Width * Image->Height; i++) {
+        EG_PIXEL *Pixel = &Image->PixelData[i];
+        UINTN Coverage = Pixel->r < 128 ? Pixel->r : 128;
+        Pixel->a = (UINT8)(Pixel->a * Coverage * Opacity / (128 * 255));
+        Pixel->r = Pixel->g = Pixel->b = 255;
+    }
+}
+
 static VOID InitSelection(VOID)
 {
     EG_IMAGE    *TempSmallImage = NULL, *TempBigImage = NULL;
@@ -140,7 +156,9 @@ static VOID InitSelection(VOID)
     if (GlobalConfig.SelectionBigFileName != NULL) {
         TempBigImage = egLoadImage(SelfDir, GlobalConfig.SelectionBigFileName, TRUE);
     }
-    if (TempBigImage == NULL) {
+    if (TempBigImage != NULL) {
+        ApplySelectionMask(TempBigImage, 178);
+    } else {
         if (LoadedSmallImage) {
             // calculate big selection image from small one
             TempBigImage = egCopyImage(TempSmallImage);
@@ -467,7 +485,8 @@ UINTN RunGenericMenu(IN REFIT_MENU_SCREEN *Screen,
         if (HaveTimeout) {
             CurrentTime = (TimeoutCountdown + 5) / 10;
             if (CurrentTime != PreviousTime) {
-               SPrint(TimeoutMessage, 255, L"%s in %d seconds", Screen->TimeoutText, CurrentTime);
+               SPrint(TimeoutMessage, 255, L"%s in %d %s", Screen->TimeoutText, CurrentTime,
+                      CurrentTime == 1 ? L"second" : L"seconds");
                if (GlobalConfig.ScreensaverTime != -1)
                   StyleFunc(Screen, &State, MENU_FUNCTION_PAINT_TIMEOUT, TimeoutMessage);
                PreviousTime = CurrentTime;
@@ -1118,6 +1137,7 @@ static VOID DrawSelectionArrow(UINTN CenterX, UINTN LabelPosY) {
     Arrow = egFindIcon(L"selection_arrow", SelectionArrowSize());
     if (Arrow == NULL)
         return;
+    ApplySelectionMask(Arrow, 230);
     egDrawImageWithTransparency(Arrow, NULL, CenterX - (Arrow->Width >> 1),
                                 LabelPosY + TextLineHeight(), Arrow->Width, Arrow->Height);
     egFreeImage(Arrow);

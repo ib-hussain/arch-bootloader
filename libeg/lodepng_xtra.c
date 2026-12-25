@@ -88,8 +88,14 @@ int MyStrlen(const char *InString) {
 } // int MyStrlen()
 
 VOID *MyMemSet(VOID *s, int c, size_t n) {
-    // libc uses (buffer, value, count); EFI uses (buffer, count, value).
+    // GNU-EFI 3.0.18's SetMem takes EFI ABI arguments. In wrapper builds
+    // a direct call leaves JPEG coefficient blocks uncleared. Use the same
+    // firmware calling convention as MyCopyMem, with count before value.
+#ifdef __MAKEWITH_GNUEFI
+    refit_call3_wrapper(gBS->SetMem, s, n, (UINT8)c);
+#else
     SetMem(s, n, (UINT8)c);
+#endif
     return s;
 }
 

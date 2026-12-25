@@ -6,10 +6,12 @@ pearOS Ploader and upstream [rEFInd](https://www.rodsbooks.com/refind/). The EFI
 binary remains named `ploader_x64.efi`, while the firmware entry is shown as
 **Arch Rice Bootloader**.
 
+![Ploader running in a 1024×768 OVMF virtual machine with the managed configuration](docs/uefi-picker.png)
+
 ## Scope
 
 - x86-64 UEFI systems only. Legacy BIOS installations continue to use GRUB.
-- A visible macOS-style picker is the default, with a five-second timeout.
+- The standalone picker waits five seconds. The managed archRicePack configuration waits ten seconds.
 - The Arch wallpaper, icons, selection art, boot chime, and bitmap font are
   installed together under `EFI/ploader/theme`.
 - The installed `ploader.conf` can chainload GRUB for Arch while Ploader remains
@@ -103,7 +105,22 @@ python3 tools/test-image-renderer.py
 The first test checks the C implementation against mocked GOP and UGA
 protocols; the second decodes the actual theme JPEG under AddressSanitizer,
 checks pixel values, repeated cleanup and scaling at common resolutions.
-Neither replaces a real UEFI graphics/boot test.
+The host tests substitute memory services, so they cannot catch a mismatch
+between GNU-EFI and the firmware calling convention.
+
+To test the actual x64 EFI application, build it with `make`. Install QEMU
+for x86, OVMF, mtools, GRUB with x86_64-efi modules, and Python Pillow.
+Set the two paths to a matching pair of non-Secure-Boot
+firmware images on your system. For example, on Debian with 4 MiB OVMF:
+
+```bash
+OVMF_CODE=/usr/share/OVMF/OVMF_CODE_4M.fd OVMF_VARS=/usr/share/OVMF/OVMF_VARS_4M.fd python3 tools/test-uefi-picker.py
+```
+
+The test uses a temporary FAT image and a private copy of the firmware
+variables. It compares the rendered wallpaper with the bundled JPEG,
+checks the automatic timeout, and requires a serial message from a
+test GRUB image. It stops there without booting an OS.
 
 ## Credits and licences
 
