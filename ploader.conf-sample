@@ -199,7 +199,7 @@ label "Arch Linux"
 #resolution 1440 900
 #resolution 3
 #resolution max
-# Prefer 1080p, 900p, 720p, then other widescreen modes. Omit for firmware default.
+# Prefer 1280x720, then smaller modes. Omit for firmware default.
 resolution widescreen
 
 # Enable touch screen support. If active, this feature enables use of

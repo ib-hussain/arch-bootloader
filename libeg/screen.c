@@ -93,19 +93,17 @@ static UINTN   egScreenHeight = 600;
 // Screen handling
 //
 
-// Prefer common, moderate GOP modes before other widescreen resolutions.
-// Allow the small rounding difference in modes such as 1366x768 and 900x506.
+// Cap automatic selection at 720p, including retries after a rejected
+// SetMode. Prefer near-16:9 sizes, then the largest usable smaller mode.
 static UINT64 WidePriority(UINT32 Width, UINT32 Height) {
     UINT64 X = (UINT64)Width * 9, Y = (UINT64)Height * 16;
-    // Reserve priorities above all possible UINT32 widths for the three
-    // preferred modes. Other widescreen modes rank by horizontal resolution.
-    const UINT64 Preferred = (UINT64)1 << 32;
-    if (Width < 800 || Height < 480 || (X > Y ? X - Y : Y - X) * 1000 > Y)
+    UINT64 Pixels;
+    if (Width > 1280 || Height > 720 || Width < 640 || Height < 480)
         return 0;
-    if (Width == 1920 && Height == 1080) return Preferred + 3;
-    if (Width == 1600 && Height == 900) return Preferred + 2;
-    if (Width == 1280 && Height == 720) return Preferred + 1;
-    return Width;
+    Pixels = (UINT64)Width * Height;
+    if ((X > Y ? X - Y : Y - X) * 1000 <= Y)
+        return 1280 * 720 + Pixels;
+    return Pixels;
 }
 
 // Do not use the interactive manual-mode error path during unattended boot.

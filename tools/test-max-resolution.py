@@ -53,7 +53,7 @@ static UINTN egScreenWidth, egScreenHeight;
 static struct { UINTN RequestedScreenWidth, RequestedScreenHeight; } GlobalConfig;
 static EFI_GRAPHICS_OUTPUT_MODE_INFORMATION modes[] = {
     {800, 600}, {1920, 1080}, {2560, 1440}, {3840, 1080},
-    {1280, 720}, {1600, 900}, {1366, 768}, {1024, 768}
+    {1280, 720}, {1600, 900}, {1366, 768}, {1024, 768}, {900, 506}, {1152, 648}
 };
 static unsigned set_calls, outstanding;
 static unsigned rejected;
@@ -126,34 +126,30 @@ int main(void) {
     assert(set_calls == 2);
 
     GraphicsOutput = &gop;
-    mode.MaxMode = 8;
+    mode.MaxMode = 10;
     fail_query = 0;
+    mode.Mode = 1; mode.Info = &modes[1]; // firmware starts at 1080p
     egSetWideResolution();
-    assert(mode.Mode == 1 && set_calls == 3); // 1080p over 1440p
+    assert(mode.Mode == 4 && set_calls == 3); // 1280x720
     egSetWideResolution();
-    assert(set_calls == 3); // already active
+    assert(set_calls == 3);
 
-    mode.Mode = 7; mode.Info = &modes[7];
-    rejected = 1U << 1;
+    rejected = 1U << 4;
+    mode.Mode = 2; mode.Info = &modes[2];
     egSetWideResolution();
-    assert(mode.Mode == 5 && set_calls == 5); // 1080p rejected, 900p works
-    mode.Mode = 7; mode.Info = &modes[7];
-    rejected |= 1U << 5;
+    assert(mode.Mode == 9 && set_calls == 5); // 1152x648
+    mode.Mode = 1; mode.Info = &modes[1];
+    rejected |= 1U << 9;
     egSetWideResolution();
-    assert(mode.Mode == 4 && set_calls == 8); // next preference is 720p
-    mode.Mode = 7; mode.Info = &modes[7];
-    rejected |= 1U << 4;
+    assert(mode.Mode == 8 && set_calls == 8); // 900x506 over 800x600
+    mode.MaxMode = 8;
     egSetWideResolution();
-    assert(mode.Mode == 2); // other wide modes in descending size
-    mode.Mode = 7; mode.Info = &modes[7];
-    rejected |= 1U << 2;
-    egSetWideResolution();
-    assert(mode.Mode == 6); // 1366x768
+    assert(mode.Mode == 0 && set_calls == 10); // 800x600 over 1024x768
 
     mode.Mode = 7; mode.Info = &modes[7];
     fail_set = 1;
     egSetWideResolution();
-    assert(mode.Mode == 7 && outstanding == 0);
+    assert(mode.Mode == 7 && set_calls == 12 && outstanding == 0);
     fail_set = 0; fail_query = 1; set_calls = 0;
     egSetWideResolution();
     assert(mode.Mode == 7 && set_calls == 0);
@@ -161,10 +157,14 @@ int main(void) {
     mode.Mode = 0; mode.Info = &modes[0];
     egSetWideResolution();
     assert(mode.Mode == 0 && set_calls == 0 && outstanding == 0);
-    assert(WidePriority(900,506) && WidePriority(1800,1012));
+    modes[0] = modes[1]; // no mode under the cap, retain current firmware mode
+    egSetWideResolution();
+    assert(mode.Mode == 0 && set_calls == 0 && outstanding == 0);
+    assert(WidePriority(900,506) && WidePriority(800,600));
+    assert(!WidePriority(1281,720) && !WidePriority(1280,721));
     assert(!WidePriority(1024,768) && !WidePriority(1920,1200));
     assert(!WidePriority(0,0) && !WidePriority(3840,1080));
-    puts("PASS: GOP widescreen preference, rejected modes, maximum and firmware fallback");
+    puts("PASS: GOP 720p limit, smaller modes, rejected modes, maximum and firmware fallback");
 }
 """
 

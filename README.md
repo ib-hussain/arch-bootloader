@@ -6,7 +6,7 @@ pearOS Ploader and upstream [rEFInd](https://www.rodsbooks.com/refind/). The EFI
 binary remains named `ploader_x64.efi`, while the firmware entry is shown as
 **Arch Rice Bootloader**.
 
-![Ploader running in a 1920×1080 OVMF virtual machine with the managed configuration](docs/uefi-picker.png)
+![Ploader running in a 1280×720 OVMF virtual machine with the managed configuration](docs/uefi-picker.png)
 
 ## Scope
 
@@ -31,7 +31,7 @@ or timeout, draws the white Arch mark and the first eighth of a progress bar
 on black. This adds no delay. Other EFI paths retain their normal handoff.
 If the logo is missing, Ploader continues booting on black.
 
-![Arch Linux LTS boot in OVMF with the Arch Rice Plymouth theme](docs/arch-splash.png)
+![Ploader drawing the Arch splash in OVMF at 1280×720](docs/arch-splash.png)
 
 The [archRicePack installer](https://github.com/ib-hussain/archRicePack/blob/main/installation/installation.md)
 sets up the matching GRUB frame and Plymouth theme. Plymouth advances the
@@ -96,16 +96,13 @@ excluded.
 ### Display modes and scaling
 
 The bundled sample and the managed configuration both use `resolution widescreen`.
-Ploader tries firmware graphics modes in this order.
+Ploader selects **1280×720** when available. If the firmware lacks or
+rejects it, Ploader tries smaller 16:9 modes, then other usable modes
+within 1280×720. If all candidates fail, it leaves the existing firmware
+mode alone, even if that mode is larger. The GRUB still frame is 1280×720.
 
-1. 1920×1080
-2. 1600×900
-3. 1280×720
-4. Other approximately 16:9 modes, widest first, including 1366×768.
-
-If no candidate works, Ploader keeps the active firmware mode without waiting
-for input. Omitting the directive keeps that mode from the start. Replace it
-with `resolution 1280 720` to request a specific supported mode.
+Omit the directive to keep the firmware mode or use an explicit setting
+such as `resolution 1920 1080` to opt into another supported resolution.
 
 With `banner_scale fillscreen`, the original 1800×1012 JPEG is centre-cropped
 to the screen aspect ratio before scaling. The [1024×768 example](docs/uefi-picker-4x3.png)
@@ -158,10 +155,11 @@ variables. It compares the rendered wallpaper with the bundled JPEG,
 checks the Arch splash log after automatic selection or `--enter`, and requires a serial message from a
 test GRUB image. It stops there without booting an OS.
 
-The default test expects automatic selection of 1920×1080. Append
+The default test expects automatic selection of 1280×720. Append
 `--resolution 1024x768 --expect 1024x768` to exercise the 4:3 crop or
 `--config ../archRicePack/configs/bootloader/ploader.conf` to test the managed
-picker. Use `--screenshot picker.png` to save the first matching menu frame.
+picker. Use `--screenshot picker.png --splash-screenshot splash.png` to
+save both the picker and the Arch handoff frame.
 
 ## Credits and licences
 

@@ -13,8 +13,9 @@ from PIL import Image, ImageChops, ImageOps, ImageStat
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--resolution", default="widescreen", help="widescreen or WIDTHxHEIGHT")
-parser.add_argument("--expect", default="1920x1080", help="expected GOP mode")
+parser.add_argument("--expect", default="1280x720", help="expected GOP mode")
 parser.add_argument("--screenshot", type=Path)
+parser.add_argument("--splash-screenshot", type=Path, help="save the Arch handoff frame")
 parser.add_argument("--config", type=Path, help="test an installed configuration instead of the fixture")
 parser.add_argument("--enter", action="store_true", help="select Arch with Enter instead of waiting")
 opts = parser.parse_args()
@@ -81,6 +82,7 @@ menuentry "Arch Linux" {
             command(vm, "qmp_capabilities")
             deadline = time.monotonic() + 45
             seen = False
+            splash_seen = False
             while time.monotonic() < deadline:
                 time.sleep(0.25)
                 command(vm, "screendump", filename="frame.ppm")
@@ -90,6 +92,15 @@ menuentry "Arch Linux" {
                     # The handoff must never fill the display with bright green.
                     r, g, b = frame.getpixel((0, 0))
                     assert not (g > 100 and r < 30 and b < 30), "green handoff"
+                    if seen and opts.splash_screenshot and not splash_seen:
+                        # Only capture the black handoff with both the logo and the bar.
+                        x = (width - height * 32 // 100) // 2
+                        y = height * 78 // 100 + 1
+                        if (r == g == b == 0 and frame.getpixel((x + 2, y))[0] == 255
+                                and frame.getpixel((width // 2, y))[0] == 56
+                                and frame.getpixel((width // 2, height // 2))[0] > 200):
+                            frame.save(opts.splash_screenshot)
+                            splash_seen = True
                     if not seen:
                         # Exclude the centred controls, compare against an independent decoder.
                         ref = ImageOps.fit(source, frame.size)
@@ -109,6 +120,8 @@ menuentry "Arch Linux" {
             else:
                 raise RuntimeError("GRUB did not report a successful handoff")
             assert seen, "picker wallpaper or countdown did not match"
+            if opts.splash_screenshot:
+                assert splash_seen, "Arch splash frame not captured"
             command(vm, "quit")
             vm.wait(timeout=5)
         finally:
