@@ -16,6 +16,7 @@ parser.add_argument("--resolution", default="widescreen", help="widescreen or WI
 parser.add_argument("--expect", default="1920x1080", help="expected GOP mode")
 parser.add_argument("--screenshot", type=Path)
 parser.add_argument("--config", type=Path, help="test an installed configuration instead of the fixture")
+parser.add_argument("--enter", action="store_true", help="select Arch with Enter instead of waiting")
 opts = parser.parse_args()
 width, height = map(int, opts.expect.split("x"))
 
@@ -101,6 +102,8 @@ menuentry "Arch Linux" {
                                 and tile.getextrema()[0][1] > 150 and timer.getextrema()[0][1] > 210)
                         if seen and opts.screenshot:
                             frame.save(opts.screenshot)
+                        if seen and opts.enter:
+                            command(vm, "send-key", keys=[{"type": "qcode", "data": "ret"}])
                 if b"PICKER_PASS" in (work / "serial").read_bytes():
                     break
             else:
@@ -113,6 +116,7 @@ menuentry "Arch Linux" {
                 vm.kill()
     log = sp.check_output(["mtype", "-i", "esp.img", "::/EFI/BOOT/ploader.log"],
                           cwd=work).decode("utf-16le")
-    assert "Menu timeout expired" in log and "Launching 'grubx64.efi'" in log
+    assert ("Menu timeout expired" in log) != opts.enter
+    assert "Arch splash ready" in log and "Launching 'grubx64.efi'" in log, log
     assert f"Active display resolution: {width}x{height}" in log, log
-    print(f"PASS: {width}x{height} UEFI wallpaper, automatic countdown and GRUB serial confirmation")
+    print(f"PASS: {width}x{height} UEFI wallpaper, Arch splash and GRUB serial confirmation")

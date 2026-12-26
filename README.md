@@ -24,6 +24,21 @@ The theme is intentionally fixed in the binary. Configuration can still control
 boot scanning, timeout, menu visibility, resolution, background scaling, and
 manual boot entries.
 
+## Arch startup screen
+
+Selecting the graphical `\EFI\ArchLinux\grubx64.efi` entry, by keyboard
+or timeout, draws the white Arch mark and the first eighth of a progress bar
+on black. This adds no delay. Other EFI paths retain their normal handoff.
+If the logo is missing, Ploader continues booting on black.
+
+![Arch Linux LTS boot in OVMF with the Arch Rice Plymouth theme](docs/arch-splash.png)
+
+The [archRicePack installer](https://github.com/ib-hussain/archRicePack/blob/main/installation/installation.md)
+sets up the matching GRUB frame and Plymouth theme. Plymouth advances the
+bar using its boot estimate. Installing Ploader alone changes only the EFI
+stage. To regenerate the shared PNGs from the Arch picker icon, run
+`tools/generate-splash.sh` with ImageMagick 7 installed.
+
 ## Build and install on Arch Linux
 
 ```bash
@@ -52,6 +67,7 @@ Ploader loads these runtime paths relative to its EFI directory:
 theme/bg/background.jpg
 theme/font.png
 theme/icons/
+theme/splash/
 bootsound.wav
 ```
 
@@ -139,7 +155,7 @@ OVMF_CODE=/usr/share/OVMF/OVMF_CODE_4M.fd OVMF_VARS=/usr/share/OVMF/OVMF_VARS_4M
 
 The test uses a temporary FAT image and a private copy of the firmware
 variables. It compares the rendered wallpaper with the bundled JPEG,
-checks the automatic timeout, and requires a serial message from a
+checks the Arch splash log after automatic selection or `--enter`, and requires a serial message from a
 test GRUB image. It stops there without booting an OS.
 
 The default test expects automatic selection of 1920×1080. Append

@@ -254,6 +254,38 @@ VOID BeginTextScreen(IN CHAR16 *Title)
     SwitchToText(FALSE);
 }
 
+// Compose once off-screen. Do not clear to the picker's wallpaper colour
+// or add a timer while transferring control to the Arch GRUB backend.
+BOOLEAN ShowArchSplash(VOID)
+{
+    EG_PIXEL Black = {0, 0, 0, 0}, Grey = {56, 56, 56, 0}, White = {255, 255, 255, 0};
+    EG_IMAGE *Logo, *Mark, *Canvas = GlobalConfig.ScreenBackground;
+    UINTN Size = UGAHeight * 15 / 100, Width = UGAHeight * 32 / 100;
+    UINTN X, Y = UGAHeight * 78 / 100, Thickness = UGAHeight * 9 / 1000;
+
+    if (!AllowGraphicsMode || Canvas == NULL || Canvas->Width != UGAWidth ||
+        Canvas->Height != UGAHeight || Width > UGAWidth || Thickness == 0)
+        return FALSE;
+
+    SwitchToGraphics();
+    Logo = egLoadImage(SelfDir, L"theme\\splash\\logo.png", TRUE);
+    Mark = Logo ? egScaleImage(Logo, Size, Size) : NULL;
+    egFreeImage(Logo);
+    // FinishExternalScreen redraws the picker if the child returns.
+    egFillImage(Canvas, &Black);
+    if (Mark != NULL) {
+        egComposeImage(Canvas, Mark, (UGAWidth - Size) / 2, UGAHeight * 53 / 100 - Size / 2);
+        egFreeImage(Mark);
+        X = (UGAWidth - Width) / 2;
+        egFillImageArea(Canvas, X, Y, Width, Thickness, &Grey);
+        egFillImageArea(Canvas, X, Y, Width / 8, Thickness, &White);
+        LOG(1, LOG_LINE_NORMAL, L"Arch splash ready");
+    }
+    egDrawImage(Canvas, 0, 0);
+    GraphicsScreenDirty = TRUE;
+    return TRUE;
+}
+
 VOID BeginExternalScreen(IN BOOLEAN UseGraphicsMode, IN CHAR16 *Title)
 {
     if (!AllowGraphicsMode)
