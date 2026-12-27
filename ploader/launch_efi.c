@@ -441,7 +441,8 @@ VOID StartLoader(LOADER_ENTRY *Entry, CHAR16 *SelectionName) {
     // Both countdown and explicit selection reach this path. Other EFI
     // loaders and text-mode boots keep the normal external screen.
     if (!Entry->UseGraphicsMode ||
-        !MyStriCmp(Entry->LoaderPath, L"\\EFI\\ArchLinux\\grubx64.efi") ||
+        (!MyStriCmp(Entry->LoaderPath, L"\\EFI\\ArchLinux\\grubx64.efi") &&
+         !MyStriCmp(Entry->LoaderPath, L"\\EFI\\ArchRice\\shimx64.efi")) ||
         !ShowArchSplash())
         BeginExternalScreen(Entry->UseGraphicsMode, L"Booting OS");
     StoreLoaderName(SelectionName);

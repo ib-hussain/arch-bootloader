@@ -3,7 +3,7 @@
 
 pkgname=arch-rice-bootloader
 pkgver=1
-pkgrel=1
+pkgrel=2
 pkgdesc="Arch Rice Pack's graphical UEFI boot manager (rEFInd/Ploader fork)"
 arch=('x86_64')
 url='https://github.com/ib-hussain/arch-bootloader'
@@ -22,7 +22,7 @@ _source_repo="${ARCH_RICE_BOOTLOADER_SOURCE:-$url.git}"
 if [[ -n "${ARCH_RICE_BOOTLOADER_COMMIT:-}" ]]; then
     source=("arch-bootloader::git+$_source_repo#commit=$ARCH_RICE_BOOTLOADER_COMMIT")
 else
-    source=("arch-bootloader::git+$_source_repo#tag=v$pkgver")
+    source=("arch-bootloader::git+$_source_repo#tag=v$pkgver-$pkgrel")
 fi
 sha256sums=('SKIP')
 

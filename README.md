@@ -17,7 +17,7 @@ binary remains named `ploader_x64.efi`, while the firmware entry is shown as
 - The installed `ploader.conf` can chainload GRUB for Arch while Ploader remains
   the visible firmware boot manager. `archRicePack` uses that arrangement so
   GRUB remains an independent recovery fallback.
-- Package version **1-1** includes the signed x64 release. Secure Boot also
+- Package version **1-2** includes the signed x64 release. Secure Boot also
   requires firmware trust and an independently verified downstream boot chain.
 
 The theme is intentionally fixed in the binary. Configuration can still control
@@ -194,3 +194,11 @@ The boot manager code retains the licences and copyright notices inherited from
 rEFInd and Ploader. See `COPYING.txt`, `LICENSE.txt`, `CREDITS.txt`, and
 `README.txt`. The generated Inter font atlas is covered by
 `theme/LICENSE.Inter.txt`.
+
+### Owner-signed Secure Boot
+
+Package 1-2 retains the signed v1 release and updates the source build for
+the optional [archRicePack Secure Boot workflow](https://github.com/ib-hussain/archRicePack/blob/main/installation/secure-boot.md).
+The locally signed picker also draws the Arch splash for the dedicated
+ArchRice shim entry. Use that workflow for the entire verified chain.
+Installing the release EFI alone does not provision firmware trust.
