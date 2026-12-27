@@ -17,8 +17,8 @@ binary remains named `ploader_x64.efi`, while the firmware entry is shown as
 - The installed `ploader.conf` can chainload GRUB for Arch while Ploader remains
   the visible firmware boot manager. `archRicePack` uses that arrangement so
   GRUB remains an independent recovery fallback.
-- Secure Boot requires a signed binary or shim workflow; the repository build
-  is not signed automatically.
+- Package version **1-1** includes the signed x64 release. Secure Boot also
+  requires firmware trust and an independently verified downstream boot chain.
 
 The theme is intentionally fixed in the binary. Configuration can still control
 boot scanning, timeout, menu visibility, resolution, background scaling, and
@@ -38,6 +38,33 @@ sets up the matching GRUB frame and Plymouth theme. Plymouth advances the
 bar using its boot estimate. Installing Ploader alone changes only the EFI
 stage. To regenerate the shared PNGs from the Arch picker icon, run
 `tools/generate-splash.sh` with ImageMagick 7 installed.
+
+## Release 1 signing
+
+[Signed EFI application](release/1/ploader_x64.efi) · [Public DER certificate](release/1/ib-hussain.cer) · [PEM certificate](release/1/ib-hussain.pem)
+
+The self-signed certificate identifies Ibrahim Hussain (ib-hussain). The
+name is a label. GitHub and Microsoft have not authenticated this certificate.
+The one-time release key was discarded after signing. Future release keys
+need separate trust. For upgrades with a stable personal key, use the
+archRicePack installer's `--sign-local` option starting with the first install.
+
+Verify this release with sbsigntools from the repository root.
+
+```bash
+cd release/1
+sha256sum -c SHA256SUMS
+sbverify --cert ib-hussain.pem ploader_x64.efi
+openssl x509 -in ib-hussain.pem -noout -fingerprint -sha256
+```
+
+DER certificate SHA-256 is `58f61893a81174668700a96566479728a11e822cb12920a688907269f9a4f3d6`.
+Verify the fingerprint independently before considering firmware trust.
+The package ships this exact signed image and keeps the unsigned build under
+`/usr/share/arch-rice-bootloader/unsigned/` for owner signing. The signature
+covers only Ploader. It does not cover GRUB, kernels, drivers or the pacman
+archive. Keep Secure Boot off for the current managed GRUB setup. Never
+clear firmware keys to install this release.
 
 ## Build and install on Arch Linux
 

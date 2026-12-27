@@ -145,6 +145,7 @@ GetParams() {
    # --alldrivers explicitly (and accept the risk) for external-drive /
    # other-OS scanning support.
    InstallDrivers="boot"
+   SignedX64=""
    while [[ $# -gt 0 ]]; do
       case $1 in
          --notesp) InstallToEspOnMac=0
@@ -163,6 +164,11 @@ GetParams() {
               ;;
          --root) RootDir="$2"
               InstallToEspOnMac=0
+              shift
+              ;;
+         --signed-x64)
+              [[ -f "$2" && -s "$2" ]] || { echo "Missing signed x64 image" >&2; exit 1; }
+              SignedX64="$2"
               shift
               ;;
          --localkeys) LocalKeys=1
@@ -184,6 +190,7 @@ GetParams() {
          * ) echo "Usage: $0 [--notesp | --usedefault {device-file} | --root {dir} |"
              echo "                     --ownhfs {device-file} ] [--keepname]"
              echo "                  [--nodrivers | --alldrivers] [--shim {shimfile}]"
+             echo "                  [--signed-x64 signed-image]"
              echo "                  [--localkeys [--encryptkeys]] [--keepname] [--yes]"
              exit 1
       esac
@@ -706,7 +713,16 @@ CopyPloaderFiles() {
       Ploader="boot$Platform.efi"
       CopyKeys
    elif [[ $Platform == 'x64' || $TargetDir == "/EFI/Microsoft/Boot" ]] ; then
-      if ! cp "$PloaderDir/ploader_x64.efi" "$InstallDir/$TargetDir/$TargetX64" ; then
+      if [[ -n "$SignedX64" ]]; then
+         # The managed installer supplies a root-only, verified staging file.
+         local dest="$InstallDir/$TargetDir/$TargetX64" staged
+         staged=$(mktemp "$dest.XXXXXX") || exit 1
+         if ! cp "$SignedX64" "$staged" || ! cmp -s "$SignedX64" "$staged" || ! mv -f "$staged" "$dest"; then
+            rm -f "$staged"
+            echo "Failed to deploy signed Ploader" >&2
+            exit 1
+         fi
+      elif ! cp "$PloaderDir/ploader_x64.efi" "$InstallDir/$TargetDir/$TargetX64" ; then
          Problems=1
       fi
       CopyDrivers x64
